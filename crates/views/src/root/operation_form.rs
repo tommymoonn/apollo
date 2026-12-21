@@ -127,10 +127,14 @@ impl ApolloRoot {
         use crate::output;
         use ::ui::text_input::{Changed, TextInput};
         use app_core::app::dialogs::OutputDraft;
+        let controls = crate::queue::Controls::for_app(&self.core);
         // The footer explanation already names this file's blocker when it is
         // the first fix; never repeat it beneath the output controls.
         let footer_owns_source = self.core.source_workspace_entry_id().is_some_and(|id| {
-            self.core.start_status().and_then(|status| status.first_fix)
+            controls
+                .start_blocker
+                .as_ref()
+                .and_then(|status| status.first_fix)
                 == Some(app_core::app::queue::WaitingTarget::Pending(id))
         });
         let mixer_sections =
@@ -377,6 +381,13 @@ impl ApolloRoot {
             }))
             .children(
                 feedback
+                    .filter(|text| {
+                        !(footer_owns_source
+                            && controls
+                                .start_blocker
+                                .as_ref()
+                                .is_some_and(|blocker| blocker.reason.ends_with(text)))
+                    })
                     .filter(|_| {
                         operation != Operation::FrameCapture
                             || self.core.frame_context().is_some_and(|(media, editor)| {
@@ -393,12 +404,10 @@ impl ApolloRoot {
             )
             .children(error.map(|error| {
                 components::inline_message(
-                    format!(
-                        "{} {} {}",
-                        error.message(),
-                        error.guidance().unwrap_or_default(),
-                        error.diagnostic().unwrap_or_default()
-                    ),
+                    match error.guidance() {
+                        Some(guidance) => format!("{} {guidance}", error.message()),
+                        None => error.message().to_owned(),
+                    },
                     palette,
                 )
             }))
@@ -436,7 +445,6 @@ impl ApolloRoot {
                 }
             });
         }
-        let controls = crate::queue::Controls::for_app(&self.core);
         let next_run = !self.core.queue().scheduler().can_edit();
         let label = if next_run {
             "View queue"

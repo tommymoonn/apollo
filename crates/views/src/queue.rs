@@ -2102,7 +2102,7 @@ pub(crate) mod tests {
         );
         assert_eq!(blocked.primary, None);
         assert_eq!(blocked.status, SchedulerStatus::Attention);
-        assert!(blocked.explanation().contains("two.mkv"));
+        assert_eq!(blocked.explanation(), "two.mkv: invalid output");
     }
 
     #[test]

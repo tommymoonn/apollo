@@ -162,6 +162,13 @@ fn filesystem_failures_settle_and_explicit_retry_rechecks_same_parent() {
     assert!(
         matches!(status(&queue,id), Some(EntryReadiness::NotReady(reason)) if reason.contains("Output folder"))
     );
+    let blocker = queue
+        .pending_start_blocker(Some(UpscaleEncoderCapabilities::Checking))
+        .unwrap();
+    assert_eq!(
+        blocker.message(),
+        "Output folder unavailable. Choose another folder."
+    );
     fs::create_dir(&folder).unwrap();
     assert!(
         !queue

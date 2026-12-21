@@ -1102,7 +1102,18 @@ impl QueueWorkflow {
             }
         }
         let (first_fix, reason) = match first {
-            Some((target, error)) => (Some(target), self.admission_error_message(&error)),
+            Some((target, error)) => {
+                let reason = match &error {
+                    EntryAdmissionError::Entry(_, EntryReadiness::NotReady(reason))
+                    | EntryAdmissionError::Waiting(_, reason)
+                        if self.entries.pending_count() + self.scheduler.pending_count() == 1 =>
+                    {
+                        reason.clone()
+                    }
+                    _ => self.admission_error_message(&error),
+                };
+                (Some(target), reason)
+            }
             None if checking == 0 => return None,
             None if checking == 1 => (None, "Checking 1 file".to_owned()),
             None => (None, format!("Checking {checking} files")),
@@ -1238,7 +1249,7 @@ impl QueueWorkflow {
                     EntryReadiness::Inspecting => "Inspecting".to_owned(),
                     EntryReadiness::Checking => "Checking".to_owned(),
                     EntryReadiness::Ready => "Ready".to_owned(),
-                    EntryReadiness::NotReady(reason) => format!("Not ready · {reason}"),
+                    EntryReadiness::NotReady(reason) => reason.clone(),
                     EntryReadiness::Admitted(_) | EntryReadiness::Cancelled => {
                         return None;
                     }

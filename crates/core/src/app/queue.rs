@@ -50,18 +50,7 @@ pub struct StartBlocker {
 
 impl StartBlocker {
     pub fn message(&self) -> String {
-        match (self.attention, self.checking) {
-            (0, _) => self.reason.clone(),
-            (1, 0) => format!("1 needs attention \u{b7} {}", self.reason),
-            (n, 0) => format!("{n} need attention \u{b7} {}", self.reason),
-            (n, checking) => {
-                let verb = if n == 1 { "needs" } else { "need" };
-                format!(
-                    "{n} {verb} attention \u{b7} {checking} checking \u{b7} {}",
-                    self.reason
-                )
-            }
-        }
+        self.reason.clone()
     }
 }
 

@@ -57,8 +57,9 @@ struct Request {
 
 impl Request {
     fn validate(&self) -> ReadinessResult {
-        let current = SourceIdentity::read(&self.key.input)
-            .map_err(|error| ReadinessFailure::Source(format!("Source unavailable: {error}")))?;
+        let current = SourceIdentity::read(&self.key.input).map_err(|_| {
+            ReadinessFailure::Source("Source unavailable. Check the file and retry.".into())
+        })?;
         if !self.identity.is_reliably_same(&current) {
             return Err(ReadinessFailure::Source(
                 "Source changed after inspection.".into(),
@@ -66,10 +67,10 @@ impl Request {
         }
         self.parent
             .get_or_init(|| {
-                preflight_output_parent(&self.key.parent).map_err(|error| {
-                    ReadinessFailure::Output(format!(
-                        "Output folder: {error}. Choose an available folder."
-                    ))
+                preflight_output_parent(&self.key.parent).map_err(|_| {
+                    ReadinessFailure::Output(
+                        "Output folder unavailable. Choose another folder.".into(),
+                    )
                 })
             })
             .clone()
@@ -329,8 +330,7 @@ impl QueueEntries {
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| validate(&request)))
                     .unwrap_or_else(|_| {
                         Err(ReadinessFailure::Output(
-                            "Readiness check failed. Choose the output folder again to retry."
-                                .into(),
+                            "Readiness check failed. Choose the output folder again.".into(),
                         ))
                     });
             let _ = sender.send(result);
@@ -344,10 +344,14 @@ impl QueueEntries {
                     completion,
                 })
             }
-            Err(error) => {
-                self.accept_readiness(entry, revision, Err(ReadinessFailure::Output(format!(
-                    "Readiness worker could not start: {error}. Choose the output folder again to retry."
-                ))));
+            Err(_) => {
+                self.accept_readiness(
+                    entry,
+                    revision,
+                    Err(ReadinessFailure::Output(
+                        "Readiness check failed. Choose the output folder again.".into(),
+                    )),
+                );
                 return true;
             }
         }
@@ -394,7 +398,7 @@ impl QueueEntries {
                 Ok(result) => result,
                 Err(TryRecvError::Empty) => continue,
                 Err(TryRecvError::Disconnected) => Err(ReadinessFailure::Output(
-                    "Readiness worker stopped. Choose the output folder again to retry.".into(),
+                    "Readiness check failed. Choose the output folder again.".into(),
                 )),
             };
             let entry = active.entry;
