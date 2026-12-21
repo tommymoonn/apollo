@@ -67,12 +67,7 @@ pub fn prepare_audio_mix_operation(
 
     let output = MediaOutput::prepare_with_policy(&request.output, collision_policy)
         .map_err(AudioMixPreparationError::Output)?;
-    let invocation = build_audio_mix_invocation_to(
-        request,
-        media.video_streams[0].stream_index,
-        layout,
-        output.temporary_path(),
-    );
+    let invocation = build_audio_mix_invocation_to(request, media, layout, output.temporary_path());
     Ok(PreparedMediaOperation::new(
         output,
         tools,

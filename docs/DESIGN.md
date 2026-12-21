@@ -136,7 +136,7 @@ For later views, preserve usable content during localized work. Supply the share
 
 Use explicit verbs and concise titles, no redundant subtitles, slogans or descriptions of obvious actions. Preserve actual counts, destinations, units, prerequisites, validation and consequences. Keep status labels short and provide full accessible reasons for failure; do not put raw logs or internal IDs into the primary UI. Long identity strings may ellipsize with full text accessible, but status and action labels remain readable in full.
 
-Reserve two lines for Start feedback in Queue and the source action area. Keep checks neutral, name the first file needing attention and expose Fix first beside the reason. Back returns to the originating surface and focuses Fix first or the primary control once the error clears. Keep Cancel start available during admission. During processing, a new draft shows View queue and belongs to the next run. Finalizing explains why the active job can no longer be cancelled.
+Reserve two lines for Start feedback in Queue and the source action area. Keep checks neutral and show one concise reason. Name the affected file only in a batch. Keep Fix first beside the reason. Back returns to the originating surface and focuses Fix first or the primary control once the error clears. Keep Cancel start available during admission. During processing, a new draft shows View queue and belongs to the next run. Finalizing explains why the active job can no longer be cancelled.
 
 GPUI lacks a direct disabled setter on buttons. The shared button uses the accessibility subtree hook to mark its own AccessKit node disabled and marks busy work in progress. Keep the click handler absent in both cases. Supply an accessible description and visible feedback for the cause. Windows readers can expose descriptions separately from HelpText.
 
@@ -201,7 +201,7 @@ Omitted roles inherit the matching built-in variant, except unspecified filled h
 
 ### Audio output during inspection
 
-Place Output first in Audio Mix and Audio Extract. Keep its format, filename and Browse controls in the same visual and keyboard order while confirmed tracks appear below them. Preserve the filename editor and its selection during inspection. Remux keeps the chosen container and suggests an alternative only when it can copy every stream.
+Place Output first in Audio Mix and Audio Extract. Keep its format, filename and Browse controls in the same visual and keyboard order while confirmed tracks appear below them. Preserve the filename editor and its selection during inspection. After inspection, Audio Mix uses the saved format when compatible and otherwise selects the compatible alternative for this file. Keep both formats selectable. When a format would omit subtitles, explain this on hover over its menu option or the selected format. Expose the same description to assistive technology. Keep Start available without a persistent warning. Remux keeps the chosen container and suggests an alternative only when it can copy every stream.
 
 ### Upscale resolution (U04.2)
 

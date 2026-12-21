@@ -1,6 +1,6 @@
 use std::{ffi::OsString, fmt, path::Path};
 
-use crate::media::model::MediaFile;
+use crate::media::{container::MediaContainer, model::MediaFile};
 
 use super::model::{
     AudioMixRequest, LoudnessNormalization, LoudnessTargets, MixedAudioLayout,
@@ -49,11 +49,9 @@ pub fn build_audio_mix_invocation(
     request: &AudioMixRequest,
     media: &MediaFile,
 ) -> Result<FfmpegInvocation, AudioMixCommandError> {
-    let primary_video_stream = media
-        .video_streams
-        .first()
-        .ok_or(AudioMixCommandError::MissingVideoStream)?
-        .stream_index;
+    if media.video_streams.is_empty() {
+        return Err(AudioMixCommandError::MissingVideoStream);
+    }
 
     if request.selected_tracks.is_empty() {
         return Err(AudioMixCommandError::NoAudioStreamsSelected);
@@ -63,7 +61,7 @@ pub fn build_audio_mix_invocation(
 
     Ok(build_audio_mix_invocation_to(
         request,
-        primary_video_stream,
+        media,
         mixed_layout,
         &request.output,
     ))
@@ -71,7 +69,7 @@ pub fn build_audio_mix_invocation(
 
 pub(crate) fn build_audio_mix_invocation_to(
     request: &AudioMixRequest,
-    primary_video_stream: u32,
+    media: &MediaFile,
     mixed_layout: MixedAudioLayout,
     output: &Path,
 ) -> FfmpegInvocation {
@@ -87,8 +85,14 @@ pub(crate) fn build_audio_mix_invocation_to(
     ];
 
     match request.container {
-        OutputContainer::Mp4 => append_mp4_mapping(&mut args, primary_video_stream),
-        OutputContainer::Mkv => append_mkv_mapping(&mut args),
+        OutputContainer::Mp4 => {
+            append_mp4_mapping(&mut args, media.video_streams[0].stream_index);
+            media.append_subtitle_copy(&mut args, MediaContainer::Mp4);
+        }
+        OutputContainer::Mkv => {
+            append_mkv_mapping(&mut args);
+            media.append_subtitle_copy(&mut args, MediaContainer::Matroska);
+        }
     }
 
     args.extend([

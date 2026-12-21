@@ -42,7 +42,7 @@ See the [latest release notes](https://github.com/TommyMoonn/apollo/releases/lat
 
 ## Features
 
-- **Audio mixing:** Select embedded audio tracks and mix them into one AAC stream while keeping the video unchanged. Output MP4 or MKV.
+- **Audio mixing:** Select embedded audio tracks and mix them into one AAC stream while keeping the video unchanged. Apollo prefers the format that keeps all subtitles. You can choose MP4 or MKV and omit unsupported subtitles from the output.
 - **Video upscaling:** Fit video within 1440p, 4K, 8K, or custom dimensions while preserving its aspect ratio. Use H.264 or H.265 with CPU or NVIDIA encoding.
 - **Remuxing:** Copy compatible streams into MP4 or MKV without re-encoding.
 - **Audio extraction:** Copy a selected audio track into MKA, or encode it as AAC or FLAC.

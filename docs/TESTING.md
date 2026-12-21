@@ -98,6 +98,8 @@ For filesystem and processing changes, verify that cancellation, output collisio
 
 ## Real media tests
 
+Run `cargo test --locked -p media --test subtitle_copy -- --ignored` with FFmpeg (including libx264) and FFprobe on PATH. The test compares video and subtitle packet hashes, codecs and language tags for Audio Mix (MP4 with two mov_text tracks and MKV with SubRip and ASS) and MKV Remux. It also checks both cross-container Audio Mix overrides for unchanged video, AAC audio and omission of unsupported subtitles.
+
 The normal Rust gate covers sizing, encoder resolution, quality bounds, command construction, and format validation without requiring GPU hardware. Opt-in tests exercise real CPU/NVENC encoding and FFprobe verification:
 
 ```powershell
@@ -176,7 +178,7 @@ For both portable and installed payloads, the harness uses Apollo's production d
 | Acceptance | Required result |
 | --- | --- |
 | Probe | One H.264 video and two AAC tracks |
-| Audio Mix | One AAC track, unchanged video codec/dimensions; gain and normalized variants |
+| Audio Mix | One AAC track, unchanged video and subtitles, gain and normalized variants. With SubRip and an MP4 preference, verify MKV is selected and hovering MP4 explains subtitle omission. Select MP4 and verify Start remains available without a persistent warning. Reverse the check with MOV Text and an MKV preference. Confirm a file without subtitles keeps its preference, and that both keyboard and pointer input can select either format. |
 | CPU Upscale | H.264 and H.265, 640x360, 8-bit, both audio tracks retained |
 | Remux | MKV with the source stream-kind/codec inventory |
 | Audio Extract | Original MKA, AAC and FLAC, exactly one audio stream |

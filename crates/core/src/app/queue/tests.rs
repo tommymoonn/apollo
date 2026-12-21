@@ -344,6 +344,51 @@ fn known_failures_outweigh_earlier_inspection_and_follow_queue_order() {
 }
 
 #[test]
+fn explicit_mp4_mix_with_subrip_is_admitted_alongside_other_files() {
+    use ::media::{
+        audio_mix::model::OutputContainer,
+        media::model::{MediaStream, StreamKind},
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let mut app = start_test_app(directory.path());
+    add_start_entry(&mut app, directory.path(), "ready", 1);
+    let mut source = crate::test_fixtures::audio_mix::media();
+    source.path = directory.path().join("subtitled.mkv");
+    std::fs::write(&source.path, b"fixture").unwrap();
+    source.streams.push(MediaStream {
+        stream_index: 12,
+        kind: StreamKind::Subtitle,
+        codec: Some("subrip".into()),
+    });
+    let identity = SourceIdentity::read(&source.path).unwrap();
+    let editor = OperationEditorState::new(2, Some(identity.clone()), source, Operation::AudioMix);
+    assert_eq!(editor.audio_mix.container(), OutputContainer::Mkv);
+    let id = app.queue.entries.insert_ready(identity, editor).unwrap();
+    app.source_entry = Some(id);
+    app.show_workspace(Operation::AudioMix);
+    assert!(app.edit_audio_mix(
+        2,
+        crate::app::audio_mix::MixerAction::Container(OutputContainer::Mp4)
+    ));
+    app.queue.entries.settle_readiness_for_test();
+    assert!(app.start_blocker().is_none());
+    let admitted = app
+        .queue
+        .admit_pending(app.discovery.upscale_capabilities())
+        .unwrap();
+    assert_eq!(admitted.len(), 2);
+    let job_id = admitted.iter().find(|(entry, _)| *entry == id).unwrap().1;
+    let job = app
+        .queue
+        .scheduler()
+        .jobs()
+        .iter()
+        .find(|job| job.id() == job_id)
+        .unwrap();
+    assert_eq!(job.operation().output().extension().unwrap(), "mp4");
+}
+
+#[test]
 fn start_rejects_unready_entries_without_consuming_ids_or_admitting_a_subset() {
     let directory = tempfile::tempdir().unwrap();
     let mut app = start_test_app(directory.path());

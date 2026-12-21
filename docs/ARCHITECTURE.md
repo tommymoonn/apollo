@@ -101,7 +101,7 @@ Common output preferences persist separately from the copyable operation values.
 
 | Operation | Contract |
 | --- | --- |
-| Audio Mix | Mix selected embedded audio tracks into one AAC stream while copying the video. |
+| Audio Mix | Mix selected embedded audio tracks into one AAC stream while copying video and compatible subtitles. MP4 maps compatible subtitles by probed index after the mix. MKV excludes incompatible subtitles from its all-stream mapping. Subtitle incompatibility alone never blocks Audio Mix admission. Inspection replaces an incompatible Audio Mix default only when the other container can copy every subtitle. Explicit choices and restored requests remain authoritative. The shared container check rejects MOV Text in Matroska. |
 | Upscale | Fit video within the selected bounds, preserving aspect ratio, with H.264 or H.265 encoding. |
 | Remux | Copy compatible streams into MP4 or MKV without re-encoding. |
 | Audio Extract | Map one selected audio stream to original MKA, AAC or FLAC output. |

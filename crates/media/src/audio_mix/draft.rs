@@ -25,12 +25,13 @@ pub struct AudioMixDraft {
     normalization_enabled: bool,
     normalization_targets: LoudnessTargets,
     container: OutputContainer,
+    container_chosen: bool,
     output_name: OutputNameState,
     ready_validation: AudioMixReadyValidationCache,
 }
 
 impl AudioMixDraft {
-    /// Factory Audio Mix defaults select every probed audio stream and MP4 output.
+    /// Factory defaults select all audio tracks and prefer MP4.
     pub fn new(media: &MediaFile) -> Self {
         Self::seeded(media, AudioMixDefaults::default())
     }
@@ -54,12 +55,22 @@ impl AudioMixDraft {
             normalization_enabled: defaults.normalization_enabled,
             normalization_targets: defaults.targets,
             container: defaults.container,
+            container_chosen: false,
             output_name: OutputNameState::new(path, default_output_stem(path)),
             ready_validation: AudioMixReadyValidationCache::default(),
         }
     }
 
     pub fn resolve_metadata(&mut self, media: &MediaFile, defaults: AudioMixDefaults) {
+        if !self.container_chosen && !self.container.preserves_subtitles(media) {
+            let other = match self.container {
+                OutputContainer::Mp4 => OutputContainer::Mkv,
+                OutputContainer::Mkv => OutputContainer::Mp4,
+            };
+            if other.preserves_subtitles(media) {
+                self.container = other;
+            }
+        }
         self.selected_streams = media
             .audio_streams
             .iter()
@@ -97,7 +108,7 @@ impl AudioMixDraft {
                 state.normalization_targets = targets;
             }
         }
-        state.container = request.container;
+        state.set_container(request.container);
         state.output_name.set_custom_path(request.output.clone());
         state
     }
@@ -312,6 +323,7 @@ impl AudioMixDraft {
 
     /// Change container while preserving a deliberately customized output path.
     pub fn set_container(&mut self, container: OutputContainer) {
+        self.container_chosen = true;
         if self.container == container {
             return;
         }
@@ -403,6 +415,7 @@ fn default_output_stem(input: &Path) -> OsString {
 
 #[cfg(test)]
 mod tests {
+    use crate::media::model::MediaStream;
     use crate::test_fixtures::audio_mix::media;
     use std::{
         ffi::OsString,
@@ -416,6 +429,44 @@ mod tests {
     use crate::audio_mix::validation::AudioMixValidationError;
 
     use super::*;
+
+    #[test]
+    fn inspection_only_replaces_incompatible_defaults_and_keeps_custom_names() {
+        let mut source = media();
+        source.streams.push(MediaStream {
+            stream_index: 12,
+            kind: crate::media::model::StreamKind::Subtitle,
+            codec: Some("subrip".into()),
+        });
+        let defaults = AudioMixDefaults::default();
+        let mut draft = AudioMixDraft::provisional(&source.path, defaults);
+        draft.set_output_filename_stem("Interview".into());
+        draft.resolve_metadata(&source, defaults);
+        assert_eq!(draft.output_path().file_name().unwrap(), "Interview.mkv");
+        assert!(draft.can_mix(&source));
+
+        let mut chosen = AudioMixDraft::provisional(&source.path, defaults);
+        chosen.set_container(OutputContainer::Mkv);
+        chosen.set_container(OutputContainer::Mp4);
+        chosen.resolve_metadata(&source, defaults);
+        assert_eq!(chosen.container(), OutputContainer::Mp4);
+        assert!(chosen.can_mix(&source));
+
+        source.streams.last_mut().unwrap().codec = Some("mov_text".into());
+        let mkv = AudioMixDefaults {
+            container: OutputContainer::Mkv,
+            ..defaults
+        };
+        assert_eq!(
+            AudioMixDraft::seeded(&source, mkv).container(),
+            OutputContainer::Mp4
+        );
+        source.streams.pop();
+        assert_eq!(
+            AudioMixDraft::seeded(&source, mkv).container(),
+            OutputContainer::Mkv
+        );
+    }
 
     #[test]
     fn initial_policy_selects_all_probed_audio_streams() {

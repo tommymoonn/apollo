@@ -290,8 +290,7 @@ pub(super) fn select_format(
     core.edit_audio_mix(
         session,
         app_core::app::audio_mix::MixerAction::Container(container),
-    );
-    true
+    )
 }
 
 #[cfg(windows)]

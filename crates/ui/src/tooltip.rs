@@ -57,6 +57,7 @@ mod native {
     // places views at the pointer, so measure the trigger's window-space anchor.
     struct TooltipContent {
         bounds: Option<Bounds<Pixels>>,
+        beside: bool,
         text: String,
         palette: Palette,
     }
@@ -91,9 +92,18 @@ mod native {
         text: impl Into<String>,
         palette: Palette,
     ) -> Stateful<Div> {
-        let text = text.into();
+        positioned_tooltip(trigger, text.into(), palette, false)
+    }
+
+    pub(crate) fn positioned_tooltip(
+        trigger: Stateful<Div>,
+        text: String,
+        palette: Palette,
+        beside: bool,
+    ) -> Stateful<Div> {
         let current = Rc::new(RefCell::new(Rc::new(RefCell::new(TooltipContent {
             bounds: None,
+            beside,
             text: text.clone(),
             palette,
         }))));
@@ -113,6 +123,7 @@ mod native {
                                         |state: Option<TooltipState>, _| {
                                             let content = TooltipContent {
                                                 bounds: Some(bounds),
+                                                beside,
                                                 text,
                                                 palette,
                                             };
@@ -289,9 +300,14 @@ mod native {
                 surface.into_any_element()
             };
             if let Some(bounds) = content.bounds {
+                let (anchor, target) = if content.beside {
+                    (Anchor::TopLeft, Anchor::TopRight)
+                } else {
+                    (Anchor::TopCenter, Anchor::BottomCenter)
+                };
                 anchored()
-                    .anchor(Anchor::TopCenter)
-                    .attach(bounds, Anchor::BottomCenter)
+                    .anchor(anchor)
+                    .attach(bounds, target)
                     .child(surface)
                     .into_any_element()
             } else {
@@ -301,6 +317,8 @@ mod native {
     }
 }
 
+#[cfg(windows)]
+pub(crate) use native::positioned_tooltip;
 #[cfg(windows)]
 pub use native::{apply_help_tooltips, with_help_tooltip, with_tooltip};
 

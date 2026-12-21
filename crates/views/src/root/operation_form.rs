@@ -112,6 +112,18 @@ impl ApolloRoot {
         }
         let format = self.operation_ui.format_control.as_ref()?.input.clone();
         format.update(cx, |format, cx| {
+            if operation == Operation::AudioMix {
+                let source = self
+                    .core
+                    .audio_mix_context()
+                    .and_then(|(_, media, _)| media);
+                for (index, container) in crate::audio_mix::FORMATS.into_iter().enumerate() {
+                    let hint = source
+                        .filter(|media| !container.preserves_subtitles(media))
+                        .map(|_| "Unsupported subtitles will be left out of the output.");
+                    format.set_option_hint(index, hint, cx);
+                }
+            }
             format.sync(format_index, enabled, palette, cx)
         });
         Some(div().flex_shrink_0().child(format))

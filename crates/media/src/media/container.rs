@@ -42,6 +42,9 @@ impl MediaContainer {
 
         match self {
             Self::Mp4 => mp4_codec_is_compatible(kind, codec),
+            Self::Matroska if kind == StreamKind::Subtitle => {
+                !codec.eq_ignore_ascii_case("mov_text")
+            }
             Self::Matroska => matches!(
                 kind,
                 StreamKind::Video

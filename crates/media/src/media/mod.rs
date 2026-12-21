@@ -10,4 +10,5 @@ pub(crate) mod output_name;
 pub mod probe;
 pub mod process;
 pub mod progress;
+pub(crate) mod subtitles;
 pub mod tools;

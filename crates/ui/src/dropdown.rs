@@ -91,6 +91,7 @@ pub struct Dropdown {
     open: bool,
     focus: FocusHandle,
     options: Vec<FocusHandle>,
+    option_hints: Vec<Option<&'static str>>,
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
@@ -112,8 +113,21 @@ impl Dropdown {
             palette: Palette::DARK,
             open: false,
             focus: cx.focus_handle().tab_stop(true).tab_index(0),
+            option_hints: vec![None; labels.len()],
             options: labels.iter().map(|_| cx.focus_handle()).collect(),
             bounds: Rc::new(Cell::new(None)),
+        }
+    }
+
+    pub fn set_option_hint(
+        &mut self,
+        index: usize,
+        reason: Option<&'static str>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.option_hints[index] != reason {
+            self.option_hints[index] = reason;
+            cx.notify();
         }
     }
 
@@ -246,6 +260,14 @@ impl Render for Dropdown {
             .role(Role::ComboBox)
             .aria_label(format!("{}: {}", self.name, self.labels[self.selected]))
             .aria_expanded(open)
+            .when_some(self.option_hints[self.selected], |trigger, hint| {
+                let trigger = trigger.aria_description(hint);
+                if open {
+                    trigger
+                } else {
+                    components::with_tooltip(trigger, hint, palette)
+                }
+            })
             .when(self.enabled, |trigger| trigger.track_focus(&self.focus));
         let selector = div()
             .relative()
@@ -291,7 +313,7 @@ impl Render for Dropdown {
             ))
             .children(self.labels.iter().zip(&self.options).enumerate().map(
                 |(index, (&label, focus))| {
-                    menu_option(
+                    let option = menu_option(
                         ("dropdown-option", index),
                         label,
                         self.selected == index,
@@ -300,10 +322,18 @@ impl Render for Dropdown {
                         text_offset,
                     )
                     .track_focus(focus)
-                    .tab_stop(false)
-                    .on_click(cx.listener(move |view, _, window, cx| {
+                    .tab_stop(false);
+                    let option = option.on_click(cx.listener(move |view, _, window, cx| {
                         view.choose(index, window, cx);
-                    }))
+                    }));
+                    option.when_some(self.option_hints[index], |option, hint| {
+                        super::tooltip::positioned_tooltip(
+                            option.aria_description(hint),
+                            hint.into(),
+                            palette,
+                            true,
+                        )
+                    })
                 },
             ));
         selector.child(

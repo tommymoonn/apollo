@@ -16,7 +16,7 @@ use ::media::{
         },
         validation::{AudioMixValidationError, validate_audio_mix_request},
     },
-    media::model::{AudioStream, MediaFile, VideoStream},
+    media::model::{AudioStream, MediaFile, MediaStream, StreamKind, VideoStream},
 };
 
 static NEXT_TEMP_DIRECTORY: AtomicU64 = AtomicU64::new(0);
@@ -530,7 +530,40 @@ fn normalization_changes_only_the_final_filter_and_uses_selected_targets() {
 }
 
 #[test]
-fn mp4_maps_only_primary_video_and_mixed_audio() {
+fn mp4_copies_only_supported_subtitles_in_probe_order() {
+    let temp = TestDirectory::new();
+    let request = valid_request(&temp);
+    let mut source = media(request.input.clone());
+    source
+        .streams
+        .extend([subtitle(12, "mov_text"), subtitle(8, "mov_text")]);
+    validate_audio_mix_request(&request, &source).unwrap();
+    let args = invocation_args(&request, &source);
+    let filter = option_values(&args, "-filter_complex")[0];
+    let mixed = &filter[filter.rfind('[').unwrap()..];
+    assert_eq!(option_values(&args, "-map"), ["0:0", mixed, "0:12", "0:8"]);
+    assert_eq!(option_values(&args, "-c:s"), ["copy"]);
+    assert!(request.container.preserves_subtitles(&source));
+    for codec in ["subrip", "ass", "hdmv_pgs_subtitle"] {
+        source.streams.insert(1, subtitle(15, codec));
+        assert!(!request.container.preserves_subtitles(&source));
+        validate_audio_mix_request(&request, &source).unwrap();
+        let args = invocation_args(&request, &source);
+        assert_eq!(option_values(&args, "-map"), ["0:0", mixed, "0:12", "0:8"]);
+        source.streams.remove(1);
+    }
+}
+
+fn subtitle(stream_index: u32, codec: &str) -> MediaStream {
+    MediaStream {
+        stream_index,
+        kind: StreamKind::Subtitle,
+        codec: Some(codec.to_owned()),
+    }
+}
+
+#[test]
+fn mp4_without_subtitles_maps_only_primary_video_and_mixed_audio() {
     let temp = TestDirectory::new();
     let request = valid_request(&temp);
     let mut media = media(request.input.clone());
@@ -559,7 +592,13 @@ fn mkv_defers_optional_attachments_until_after_mixed_audio() {
     let mut request = valid_request(&temp);
     request.container = OutputContainer::Mkv;
     request.output = temp.path().join("mixed.mkv");
-    let media = media(request.input.clone());
+    let mut media = media(request.input.clone());
+    media.streams.extend([
+        subtitle(8, "ass"),
+        subtitle(12, "subrip"),
+        subtitle(15, "hdmv_pgs_subtitle"),
+    ]);
+    validate_audio_mix_request(&request, &media).unwrap();
     let args = invocation_args(&request, &media);
 
     let filter = option_values(&args, "-filter_complex")[0];

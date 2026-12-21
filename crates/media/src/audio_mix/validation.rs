@@ -38,9 +38,9 @@ pub enum AudioMixValidationError {
 impl fmt::Display for AudioMixValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MissingVideoStream => write!(f, "audio mix requires a video stream"),
+            Self::MissingVideoStream => write!(f, "Choose a file with video."),
             Self::NoAudioStreamsSelected => {
-                write!(f, "at least one audio stream must be selected")
+                write!(f, "Select at least one audio track.")
             }
             Self::DuplicateSelectedStream(stream_index) => {
                 write!(f, "audio stream {stream_index} is selected more than once")

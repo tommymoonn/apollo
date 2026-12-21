@@ -1,6 +1,9 @@
 use std::{fmt, path::PathBuf};
 
-use crate::media::model::AudioStream;
+use crate::media::{
+    container::MediaContainer,
+    model::{AudioStream, MediaFile},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TrackGain {
@@ -277,6 +280,14 @@ pub enum OutputContainer {
 }
 
 impl OutputContainer {
+    pub fn preserves_subtitles(self, media: &MediaFile) -> bool {
+        let container = match self {
+            Self::Mp4 => MediaContainer::Mp4,
+            Self::Mkv => MediaContainer::Matroska,
+        };
+        media.first_incompatible_subtitle(container).is_none()
+    }
+
     pub const fn extension(self) -> &'static str {
         match self {
             Self::Mp4 => "mp4",

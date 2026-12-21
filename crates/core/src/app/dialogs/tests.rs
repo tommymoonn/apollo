@@ -34,20 +34,23 @@ fn assert_request(
 #[test]
 fn audio_mix_and_remux_save_requests_follow_container() {
     let media = media();
-    let mut mix = AudioMixDraft::new(&media);
+    let mix = AudioMixDraft::new(&media);
     let mix_target = DialogTarget::AudioMixOutput { session_id: 7 };
-    assert_request(
-        OutputDraft::AudioMix(&mix),
-        mix_target,
-        OutputFormat::Mp4,
-        "recording-mixed.mp4",
-    );
-    mix.set_container(OutputContainer::Mkv);
     assert_request(
         OutputDraft::AudioMix(&mix),
         mix_target,
         OutputFormat::Mkv,
         "recording-mixed.mkv",
+    );
+    let mut compatible = media.clone();
+    compatible
+        .streams
+        .retain(|stream| stream.kind != ::media::media::model::StreamKind::Subtitle);
+    assert_request(
+        OutputDraft::AudioMix(&AudioMixDraft::new(&compatible)),
+        mix_target,
+        OutputFormat::Mp4,
+        "recording-mixed.mp4",
     );
     let mut remux = RemuxDraft::new(&media);
     let remux_target = DialogTarget::RemuxOutput { session_id: 7 };

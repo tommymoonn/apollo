@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Audio Mix now copies compatible subtitles into MP4 and MKV. Apollo prefers a format that preserves all subtitles. Both formats remain selectable, with a tooltip when the output would omit subtitles.
+- Remux now rejects copying MOV Text subtitles into MKV before processing.
+- Queue and workspace feedback shows the issue once, without extra status counts or technical diagnostics.
+
 ## [0.9.0] - 2026-12-17
 
 ### Added
