@@ -201,7 +201,7 @@ Omitted roles inherit the matching built-in variant, except unspecified filled h
 
 ### Audio output during inspection
 
-Place Output first in Audio Mix and Audio Extract. Keep its format, filename and Browse controls in the same visual and keyboard order while confirmed tracks appear below them. Preserve the filename editor and its selection during inspection. After inspection, Audio Mix uses the saved format when compatible and otherwise selects the compatible alternative for this file. Keep both formats selectable. When a format would omit subtitles, explain this on hover over its menu option or the selected format. Expose the same description to assistive technology. Keep Start available without a persistent warning. Remux keeps the chosen container and suggests an alternative only when it can copy every stream.
+Place Output first in Audio Mix and Audio Extract. Show Keep original tracks below the Audio Mix track footer and before Loudness normalization. The matching Operations default is off. Keep its format, filename and Browse controls in the same visual and keyboard order while confirmed tracks appear below them. Preserve the filename editor and its selection during inspection. After inspection, Audio Mix uses the saved format when compatible and otherwise selects the compatible alternative for this file. Keep both formats selectable. When a format would omit subtitles, explain this on hover over its menu option or the selected format. Expose the same description to assistive technology. Keep Start available without a persistent warning. Remux keeps the chosen container and suggests an alternative only when it can copy every stream.
 
 ### Upscale resolution (U04.2)
 

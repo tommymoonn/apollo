@@ -442,6 +442,7 @@ fn provisional_operation_edits_survive_metadata_and_preserve_readiness() {
     app.show_workspace(Operation::AudioMix);
     let targets = LoudnessTargets::from_tenths(-180, -15, 90);
     assert!(app.edit_audio_mix(session, MixerAction::Container(OutputContainer::Mkv)));
+    assert!(app.edit_audio_mix(session, MixerAction::KeepSourceTracks(true)));
     assert!(app.edit_audio_mix(session, MixerAction::Normalize(true)));
     assert!(app.edit_audio_mix(session, MixerAction::Targets(targets)));
     assert!(!app.edit_audio_mix(session, MixerAction::Toggle(8)));
@@ -544,6 +545,7 @@ fn provisional_operation_edits_survive_metadata_and_preserve_readiness() {
     let (_, metadata, draft) = app.audio_mix_context().unwrap();
     assert!(metadata.is_some());
     assert_eq!(draft.container(), OutputContainer::Mkv);
+    assert!(draft.keep_source_tracks());
     assert!(draft.normalization_enabled());
     assert_eq!(draft.normalization_targets(), targets);
     assert_eq!(draft.output_path(), mix_output);

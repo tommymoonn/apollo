@@ -81,6 +81,7 @@ mod audio_mix {
         json!({
             "track_policy": match prefs.track_policy { TrackPolicy::All => "all", TrackPolicy::First => "first" },
             "gain_tenths_db": prefs.gain.tenths_db(),
+            "keep_source_tracks": prefs.keep_source_tracks,
             "normalization_enabled": prefs.normalization_enabled,
             "integrated_loudness_tenths": prefs.targets.integrated_loudness_tenths(),
             "maximum_true_peak_tenths": prefs.targets.maximum_true_peak_tenths(),
@@ -104,6 +105,10 @@ mod audio_mix {
         {
             prefs.gain = gain;
         }
+        prefs.keep_source_tracks = value
+            .get("keep_source_tracks")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         prefs.normalization_enabled = value
             .get("normalization_enabled")
             .and_then(Value::as_bool)
@@ -333,9 +338,11 @@ mod tests {
         let mix = prefs.operations.audio_mix;
         assert_eq!(mix.track_policy, TrackPolicy::First);
         assert_eq!(mix.gain, TrackGain::ZERO);
+        assert!(!mix.keep_source_tracks);
         assert!(mix.normalization_enabled);
         assert_eq!(mix.targets, LoudnessTargets::from_tenths(-205, -15, 75));
         assert_eq!(mix.container, OutputContainer::Mkv);
+        prefs.operations.audio_mix.keep_source_tracks = true;
         prefs.operations.audio_mix.gain = TrackGain::from_tenths_db(-35);
         let restored: AppSettings =
             serde_json::from_value(serde_json::to_value(&prefs).unwrap()).unwrap();

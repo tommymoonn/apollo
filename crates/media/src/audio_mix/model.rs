@@ -240,6 +240,7 @@ pub struct AudioMixRequest {
     pub input: PathBuf,
     pub output: PathBuf,
     pub selected_tracks: Vec<SelectedAudioTrack>,
+    pub keep_source_tracks: bool,
     pub normalization: LoudnessNormalization,
     pub container: OutputContainer,
 }
@@ -256,6 +257,7 @@ pub enum TrackPolicy {
 pub struct AudioMixDefaults {
     pub track_policy: TrackPolicy,
     pub gain: TrackGain,
+    pub keep_source_tracks: bool,
     pub normalization_enabled: bool,
     pub targets: LoudnessTargets,
     pub container: OutputContainer,
@@ -266,6 +268,7 @@ impl Default for AudioMixDefaults {
         Self {
             track_policy: TrackPolicy::All,
             gain: TrackGain::ZERO,
+            keep_source_tracks: false,
             normalization_enabled: false,
             targets: LoudnessTargets::default(),
             container: OutputContainer::Mp4,

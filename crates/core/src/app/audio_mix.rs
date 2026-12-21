@@ -15,6 +15,7 @@ pub enum MixerAction {
     Clear,
     Gain(u32, TrackGain),
     ResetGains,
+    KeepSourceTracks(bool),
     Normalize(bool),
     Targets(LoudnessTargets),
     ResetTargets,
@@ -86,6 +87,10 @@ impl Application {
             }),
             MixerAction::Clear => {
                 draft.clear();
+                true
+            }
+            MixerAction::KeepSourceTracks(keep) => {
+                draft.set_keep_source_tracks(keep);
                 true
             }
             MixerAction::Normalize(enabled) => {

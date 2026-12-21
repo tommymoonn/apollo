@@ -1,18 +1,21 @@
 use std::{collections::HashSet, fmt};
 
 use crate::media::{
-    model::MediaFile,
+    container::MediaContainer,
+    model::{MediaFile, StreamKind},
     output::{MediaOutputError, check_output_extension, validate_output_path},
 };
 
 use super::model::{
     AudioMixRequest, LoudnessNormalization, LoudnessTargets, MixedAudioLayout,
-    MixedAudioLayoutError, SelectedAudioTrack, TrackGain, resolve_mixed_audio_layout,
+    MixedAudioLayoutError, OutputContainer, SelectedAudioTrack, TrackGain,
+    resolve_mixed_audio_layout,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AudioMixValidationError {
     MissingVideoStream,
+    IncompatibleMp4Audio(u32),
     NoAudioStreamsSelected,
     DuplicateSelectedStream(u32),
     UnknownAudioStream(u32),
@@ -38,6 +41,10 @@ pub enum AudioMixValidationError {
 impl fmt::Display for AudioMixValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::IncompatibleMp4Audio(index) => write!(
+                f,
+                "MP4 cannot copy audio stream {index}. Choose MKV to keep original tracks."
+            ),
             Self::MissingVideoStream => write!(f, "Choose a file with video."),
             Self::NoAudioStreamsSelected => {
                 write!(f, "Select at least one audio track.")
@@ -125,6 +132,17 @@ pub(crate) fn validate_audio_mix_layout(
     validate_selected_tracks(&request.selected_tracks, media)?;
     let layout = resolve_mixed_audio_layout(&request.selected_tracks, &media.audio_streams)
         .map_err(map_layout_error)?;
+    if request.keep_source_tracks
+        && request.container == OutputContainer::Mp4
+        && let Some(track) = media.audio_streams.iter().find(|track| {
+            !MediaContainer::Mp4
+                .is_stream_copy_codec_compatible(StreamKind::Audio, track.codec.as_deref())
+        })
+    {
+        return Err(AudioMixValidationError::IncompatibleMp4Audio(
+            track.stream_index,
+        ));
+    }
     validate_normalization(request.normalization)?;
     validate_output_extension(request)?;
     validate_output_path(&request.output).map_err(AudioMixValidationError::Output)?;

@@ -95,6 +95,33 @@ pub(crate) fn build_audio_mix_invocation_to(
         }
     }
 
+    if request.keep_source_tracks {
+        args.extend(["-disposition:a:0".into(), "default".into()]);
+        if request.container == OutputContainer::Mp4 {
+            args.extend(["-metadata:s:a:0".into(), "handler_name=Mixed Audio".into()]);
+        }
+        for (position, track) in media.audio_streams.iter().enumerate() {
+            let index = position + 1;
+            args.extend([
+                "-map".into(),
+                format!("0:{}", track.stream_index).into(),
+                format!("-c:a:{index}").into(),
+                "copy".into(),
+                format!("-disposition:a:{index}").into(),
+                "-default".into(),
+            ]);
+            // MP4 exposes track names through handler_name.
+            if request.container == OutputContainer::Mp4
+                && let Some(title) = &track.title
+            {
+                args.extend([
+                    format!("-metadata:s:a:{index}").into(),
+                    format!("handler_name={title}").into(),
+                ]);
+            }
+        }
+    }
+
     args.extend([
         OsString::from("-map_metadata"),
         OsString::from("0"),
@@ -103,11 +130,11 @@ pub(crate) fn build_audio_mix_invocation_to(
         OsString::from("-progress"),
         OsString::from("pipe:1"),
         OsString::from("-nostats"),
-        OsString::from("-c:a"),
+        OsString::from("-c:a:0"),
         OsString::from("aac"),
-        OsString::from("-b:a"),
+        OsString::from("-b:a:0"),
         OsString::from("320k"),
-        OsString::from("-ar"),
+        OsString::from("-ar:a:0"),
         OsString::from("48000"),
         OsString::from("-metadata:s:a:0"),
         OsString::from("title=Mixed Audio"),

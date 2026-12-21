@@ -71,6 +71,7 @@ fn valid_request(temp: &TestDirectory) -> AudioMixRequest {
         input: temp.path().join("input.mkv"),
         output: temp.path().join("mixed.mp4"),
         selected_tracks: vec![default_track(1), default_track(7)],
+        keep_source_tracks: false,
         normalization: LoudnessNormalization::Off,
         container: OutputContainer::Mp4,
     }
@@ -614,15 +615,78 @@ fn mkv_defers_optional_attachments_until_after_mixed_audio() {
 }
 
 #[test]
+fn keeping_originals_copies_even_unselected_tracks_in_probe_order() {
+    let temp = TestDirectory::new();
+    let mut request = valid_request(&temp);
+    request.selected_tracks = vec![default_track(1)];
+    let mut source = media(request.input.clone());
+    let template = source.audio_streams[0].clone();
+    source.audio_streams.clear();
+    for count in 1..=8 {
+        source.audio_streams.push(AudioStream {
+            stream_index: count * 2 - 1,
+            ..template.clone()
+        });
+        for container in [OutputContainer::Mp4, OutputContainer::Mkv] {
+            request.container = container;
+            request.output = temp
+                .path()
+                .join("mixed")
+                .with_extension(container.extension());
+            request.keep_source_tracks = false;
+            let off = invocation_args(&request, &source);
+            let maps = option_values(&off, "-map");
+            for track in &source.audio_streams {
+                assert!(!maps.contains(&format!("0:{}", track.stream_index).as_str()));
+            }
+            request.keep_source_tracks = true;
+            validate_audio_mix_request(&request, &source).unwrap();
+            let args = invocation_args(&request, &source);
+            assert_eq!(option_values(&args, "-disposition:a:0"), ["default"]);
+            let kept = option_values(&args, "-map");
+            assert_eq!(kept.len(), maps.len() + source.audio_streams.len());
+            for (i, track) in source.audio_streams.iter().enumerate() {
+                assert_eq!(kept[maps.len() + i], format!("0:{}", track.stream_index));
+                assert_eq!(option_values(&args, &format!("-c:a:{}", i + 1)), ["copy"]);
+                assert_eq!(
+                    option_values(&args, &format!("-disposition:a:{}", i + 1)),
+                    ["-default"]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn incompatible_unselected_audio_blocks_only_mp4_with_originals() {
+    let temp = TestDirectory::new();
+    let mut request = valid_request(&temp);
+    request.selected_tracks = vec![default_track(1)];
+    let mut source = media(request.input.clone());
+    source.audio_streams[1].codec = Some("pcm_f32le".into());
+    validate_audio_mix_request(&request, &source).unwrap();
+    request.keep_source_tracks = true;
+    assert_eq!(
+        validate_audio_mix_request(&request, &source),
+        Err(AudioMixValidationError::IncompatibleMp4Audio(
+            source.audio_streams[1].stream_index
+        ))
+    );
+    request.container = OutputContainer::Mkv;
+    request.output.set_extension("mkv");
+    validate_audio_mix_request(&request, &source).unwrap();
+}
+
+#[test]
 fn mixed_audio_encoding_and_metadata_policy_is_explicit_for_both_containers() {
     let temp = TestDirectory::new();
     let mut request = valid_request(&temp);
     let media = media(request.input.clone());
 
     let mp4_args = invocation_args(&request, &media);
-    assert_eq!(option_values(&mp4_args, "-c:a"), vec!["aac"]);
-    assert_eq!(option_values(&mp4_args, "-b:a"), vec!["320k"]);
-    assert_eq!(option_values(&mp4_args, "-ar"), vec!["48000"]);
+    assert_eq!(option_values(&mp4_args, "-c:a:0"), vec!["aac"]);
+    assert_eq!(option_values(&mp4_args, "-b:a:0"), vec!["320k"]);
+    assert_eq!(option_values(&mp4_args, "-ar:a:0"), vec!["48000"]);
     assert_eq!(
         option_values(&mp4_args, "-metadata:s:a:0"),
         vec!["title=Mixed Audio"]
@@ -631,9 +695,9 @@ fn mixed_audio_encoding_and_metadata_policy_is_explicit_for_both_containers() {
     request.container = OutputContainer::Mkv;
     request.output = temp.path().join("mixed.mkv");
     let mkv_args = invocation_args(&request, &media);
-    assert_eq!(option_values(&mkv_args, "-c:a"), vec!["aac"]);
-    assert_eq!(option_values(&mkv_args, "-b:a"), vec!["320k"]);
-    assert_eq!(option_values(&mkv_args, "-ar"), vec!["48000"]);
+    assert_eq!(option_values(&mkv_args, "-c:a:0"), vec!["aac"]);
+    assert_eq!(option_values(&mkv_args, "-b:a:0"), vec!["320k"]);
+    assert_eq!(option_values(&mkv_args, "-ar:a:0"), vec!["48000"]);
     assert_eq!(
         option_values(&mkv_args, "-metadata:s:a:0"),
         vec!["title=Mixed Audio"]
@@ -660,6 +724,7 @@ fn input_and_output_paths_with_spaces_remain_individual_arguments() {
         input: temp.path().join("source video with spaces.mkv"),
         output: temp.path().join("mixed output with spaces.mp4"),
         selected_tracks: vec![default_track(1), default_track(3)],
+        keep_source_tracks: false,
         normalization: LoudnessNormalization::Off,
         container: OutputContainer::Mp4,
     };

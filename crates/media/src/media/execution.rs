@@ -502,6 +502,7 @@ mod tests {
                                     SelectedAudioTrack::with_default_gain(stream.stream_index)
                                 })
                                 .collect(),
+                            keep_source_tracks: false,
                             normalization: LoudnessNormalization::Off,
                             container: OutputContainer::Mp4,
                         },

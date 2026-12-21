@@ -42,6 +42,7 @@ impl AudioMixPreparationError {
                 }
                 AudioMixValidationError::Output(error) => MediaError::from_output_error(error),
                 AudioMixValidationError::DuplicateSelectedStream(_)
+                | AudioMixValidationError::IncompatibleMp4Audio(_)
                 | AudioMixValidationError::TrackGainOutOfRange { .. }
                 | AudioMixValidationError::UnsupportedChannelLayout { .. }
                 | AudioMixValidationError::IntegratedLoudnessOutOfRange
@@ -158,6 +159,7 @@ mod tests {
                 SelectedAudioTrack::with_default_gain(1),
                 SelectedAudioTrack::with_default_gain(3),
             ],
+            keep_source_tracks: false,
             normalization: LoudnessNormalization::Off,
             container: OutputContainer::Mp4,
         };

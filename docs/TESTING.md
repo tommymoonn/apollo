@@ -178,7 +178,7 @@ For both portable and installed payloads, the harness uses Apollo's production d
 | Acceptance | Required result |
 | --- | --- |
 | Probe | One H.264 video and two AAC tracks |
-| Audio Mix | One AAC track, unchanged video and subtitles, gain and normalized variants. With SubRip and an MP4 preference, verify MKV is selected and hovering MP4 explains subtitle omission. Select MP4 and verify Start remains available without a persistent warning. Reverse the check with MOV Text and an MKV preference. Confirm a file without subtitles keeps its preference, and that both keyboard and pointer input can select either format. |
+| Audio Mix | One AAC track, unchanged video and subtitles, gain and normalized variants. Enable Keep original tracks on a three-track source and exclude one from the mix. In MP4 and MKV verify Mixed Audio plays by default and all originals retain order, language, title and packet hashes. Check MP4 blocks incompatible originals and suggests MKV. With SubRip and an MP4 preference, verify MKV is selected and hovering MP4 explains subtitle omission. Select MP4 and verify Start remains available without a persistent warning. Reverse the check with MOV Text and an MKV preference. Confirm a file without subtitles keeps its preference, and that both keyboard and pointer input can select either format. |
 | CPU Upscale | H.264 and H.265, 640x360, 8-bit, both audio tracks retained |
 | Remux | MKV with the source stream-kind/codec inventory |
 | Audio Extract | Original MKA, AAC and FLAC, exactly one audio stream |

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Audio Mix can keep every original audio track alongside the default mix. Enable Keep original tracks per file or in Settings > Operations.
+
 ### Fixed
 
 - Audio Mix now copies compatible subtitles into MP4 and MKV. Apollo prefers a format that preserves all subtitles. Both formats remain selectable, with a tooltip when the output would omit subtitles.

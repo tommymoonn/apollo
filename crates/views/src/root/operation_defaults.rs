@@ -349,6 +349,17 @@ impl ApolloRoot {
             (palette, window),
             cx,
         );
+        let keep_toggle = components::toggle_switch(
+            "default-mix-keep-source-tracks",
+            "Keep original tracks",
+            prefs.keep_source_tracks,
+            self.can_navigate().then(|| {
+                Box::new(cx.listener(|root, _, _, cx| {
+                    root.change_mix_defaults(|p| p.keep_source_tracks = !p.keep_source_tracks, cx)
+                })) as _
+            }),
+            palette,
+        );
         let toggle = components::toggle_switch(
             "default-mix-normalization",
             "Loudness normalization",
@@ -401,6 +412,12 @@ impl ApolloRoot {
                 palette,
             ))
             .child(preference_row("Output container", None, container, palette))
+            .child(preference_row(
+                "Keep original tracks",
+                None,
+                keep_toggle,
+                palette,
+            ))
             .child(preference_row(
                 "Loudness normalization",
                 Some("Adjusts the mix to the specified loudness targets."),

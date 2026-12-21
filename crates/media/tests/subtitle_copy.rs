@@ -30,7 +30,11 @@ fn inventory(path: &Path, selector: &str) -> serde_json::Value {
             "-select_streams",
             selector,
             "-show_entries",
-            "stream=codec_name:stream_tags=language:packet=data_hash",
+            if selector == "a" {
+                "stream=codec_name:stream_tags=language,title,handler_name:stream_disposition=default"
+            } else {
+                "stream=codec_name:stream_tags=language:packet=data_hash"
+            },
             "-show_data_hash",
             "sha256",
             "-of",
@@ -91,6 +95,12 @@ fn real_mix_and_remux_preserve_subtitles_and_video() {
                 "libx264",
                 "-c:a",
                 "aac",
+                "-metadata:s:a:0",
+                "title=Commentary",
+                "-metadata:s:a:0",
+                "language=eng",
+                "-disposition:a:0",
+                "default",
                 "-c:s:0",
                 first,
                 "-c:s:1",
@@ -107,6 +117,7 @@ fn real_mix_and_remux_preserve_subtitles_and_video() {
             output: dir.path().join(format!("mixed.{ext}")),
             container,
             selected_tracks: vec![SelectedAudioTrack::with_default_gain(1)],
+            keep_source_tracks: container == OutputContainer::Mkv,
             normalization: LoudnessNormalization::Off,
         };
         validate_audio_mix_request(&mix, &source).unwrap();
@@ -144,6 +155,23 @@ fn real_mix_and_remux_preserve_subtitles_and_video() {
         );
         assert_preserved(&input, &mix.output);
         if container == OutputContainer::Mkv {
+            for (output, tag) in [
+                (&mix.output, "title"),
+                (&override_mix.output, "handler_name"),
+            ] {
+                let audio = inventory(output, "a");
+                let streams = audio["streams"].as_array().unwrap();
+                assert_eq!(streams.len(), 2);
+                assert_eq!(streams[0]["tags"][tag], "Mixed Audio");
+                assert_eq!(streams[0]["disposition"]["default"], 1);
+                assert_eq!(streams[1]["tags"][tag], "Commentary");
+                assert_eq!(streams[1]["tags"]["language"], "eng");
+                assert_eq!(streams[1]["disposition"]["default"], 0);
+                assert_eq!(
+                    inventory(output, "a:1")["packets"],
+                    inventory(&input, "a:0")["packets"]
+                );
+            }
             let remux = RemuxRequest {
                 input,
                 output: dir.path().join("remux.mkv"),

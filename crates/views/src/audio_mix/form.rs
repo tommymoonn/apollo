@@ -297,7 +297,7 @@ impl ApolloRoot {
             .child(footer)
     }
 
-    fn mixer_normalization(
+    fn mixer_options(
         &mut self,
         palette: Palette,
         window: &mut Window,
@@ -310,24 +310,33 @@ impl ApolloRoot {
         let enabled = self.operation_editing_enabled();
         let on = draft.normalization_enabled();
         let targets = draft.normalization_targets();
-        let toggle = components::toggle_switch(
+        let keep = draft.keep_source_tracks();
+        let toggle = |id: &'static str, label, checked, action| {
+            components::toggle_switch(
+                id,
+                label,
+                checked,
+                enabled.then(|| {
+                    Box::new(cx.listener(move |root, _, _, cx| {
+                        if root.can_navigate() && root.core.edit_audio_mix(session, action) {
+                            cx.notify();
+                        }
+                    })) as _
+                }),
+                palette,
+            )
+        };
+        let keep_toggle = toggle(
+            "keep-source-tracks",
+            "Keep original tracks",
+            keep,
+            MixerAction::KeepSourceTracks(!keep),
+        );
+        let normalize_toggle = toggle(
             "normalize-output",
             "Loudness normalization",
             on,
-            if enabled {
-                Some(Box::new(cx.listener(move |root, _, _, cx| {
-                    if root.can_navigate()
-                        && root
-                            .core
-                            .edit_audio_mix(session, MixerAction::Normalize(!on))
-                    {
-                        cx.notify();
-                    }
-                })))
-            } else {
-                None
-            },
-            palette,
+            MixerAction::Normalize(!on),
         );
         let mut reset = Button::new("reset-normalization", "Reset targets", Tone::Quiet);
         if enabled && on {
@@ -345,8 +354,12 @@ impl ApolloRoot {
             .gap(ui_px(M.compact))
             .w_full()
             .child(components::section_header(
+                "Keep original tracks",
+                [keep_toggle],
+            ))
+            .child(components::section_header(
                 "Loudness normalization",
-                [toggle],
+                [normalize_toggle],
             ));
         let controls = self
             .mixer_controls
@@ -426,7 +439,7 @@ impl ApolloRoot {
             components::separator(palette),
             self.mixer_tracks(palette, window, cx),
             components::separator(palette),
-            self.mixer_normalization(palette, window, cx),
+            self.mixer_options(palette, window, cx),
         ]
     }
 

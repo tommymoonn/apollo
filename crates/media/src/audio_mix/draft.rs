@@ -22,6 +22,7 @@ use std::{
 pub struct AudioMixDraft {
     selected_streams: BTreeSet<u32>,
     track_gains: BTreeMap<u32, TrackGain>,
+    keep_source_tracks: bool,
     normalization_enabled: bool,
     normalization_targets: LoudnessTargets,
     container: OutputContainer,
@@ -52,6 +53,7 @@ impl AudioMixDraft {
         Self {
             selected_streams: BTreeSet::new(),
             track_gains: BTreeMap::new(),
+            keep_source_tracks: defaults.keep_source_tracks,
             normalization_enabled: defaults.normalization_enabled,
             normalization_targets: defaults.targets,
             container: defaults.container,
@@ -108,6 +110,7 @@ impl AudioMixDraft {
                 state.normalization_targets = targets;
             }
         }
+        state.keep_source_tracks = request.keep_source_tracks;
         state.set_container(request.container);
         state.output_name.set_custom_path(request.output.clone());
         state
@@ -166,6 +169,17 @@ impl AudioMixDraft {
 
     pub fn track_gain(&self, stream_index: u32) -> Option<TrackGain> {
         self.track_gains.get(&stream_index).copied()
+    }
+
+    pub fn keep_source_tracks(&self) -> bool {
+        self.keep_source_tracks
+    }
+
+    pub fn set_keep_source_tracks(&mut self, keep: bool) {
+        if self.keep_source_tracks != keep {
+            self.keep_source_tracks = keep;
+            self.invalidate_ready_validation();
+        }
     }
 
     pub fn normalization_enabled(&self) -> bool {
@@ -369,6 +383,7 @@ impl AudioMixDraft {
                     )
                 })
                 .collect(),
+            keep_source_tracks: self.keep_source_tracks,
             normalization: if self.normalization_enabled {
                 LoudnessNormalization::Enabled(self.normalization_targets)
             } else {
@@ -489,6 +504,7 @@ mod tests {
         let defaults = AudioMixDefaults {
             track_policy: TrackPolicy::First,
             gain: TrackGain::from_tenths_db(-35),
+            keep_source_tracks: true,
             normalization_enabled: true,
             targets: LoudnessTargets::from_tenths(-205, -12, 75),
             container: OutputContainer::Mkv,
@@ -502,6 +518,11 @@ mod tests {
         assert_eq!(
             request.normalization,
             LoudnessNormalization::Enabled(defaults.targets)
+        );
+        assert!(request.keep_source_tracks);
+        assert_eq!(
+            AudioMixDraft::from_request(&media, &request).request(&media),
+            request
         );
         assert_eq!(request.output.extension().unwrap(), "mkv");
         draft.select_all(&media);

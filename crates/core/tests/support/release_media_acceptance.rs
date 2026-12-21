@@ -317,6 +317,7 @@ fn audio_mix(tools: &MediaTools, identity: &SourceIdentity, media: &MediaFile, d
                     SelectedAudioTrack::new(track.stream_index, TrackGain::from_tenths_db(-30))
                 })
                 .collect(),
+            keep_source_tracks: false,
             normalization,
             container: OutputContainer::Mp4,
         };
