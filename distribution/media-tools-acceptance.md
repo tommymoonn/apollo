@@ -75,6 +75,19 @@ Audio Extract, and PNG/JPEG Frame Capture. Every generated artifact was readable
 by the staged FFprobe and exposed the expected codecs. The real Upscale tests
 above exercised both CPU encoders and Lanczos scaling.
 
+On 2026-12-22 the pinned pair, matched to the SHA-256 values above, listed `libmp3lame`,
+`libopus`, `pcm_s16le` and `pcm_s24le` under `ffmpeg -encoders`. The archive README records
+lame 3.100 and opus v1.5.2-12-gfc96bb9c. All four are in `requiredEncoders`. Short encodes
+confirmed the limits Apollo validates:
+
+- libmp3lame took 320 kbps for mono and stereo at 32, 44.1 and 48 kHz. Lower rates are
+  capped by the MP3 format (160 kbps at 16 to 24 kHz, 64 kbps at 8 kHz).
+- libopus took 256 kbps in mono and stereo at every tested rate and wrote 48 kHz output.
+  It accepted mono, stereo, 3.0, quad, 5.0, 5.1, 6.1 and 7.1, and rejected 2.1, 4.0,
+  5.0(side), 5.1(side), 6.1(back), 7.1(wide) and 7.1.4.
+- A 4.18 GiB 24-bit WAV written with `-rf64 auto` had an RF64 header and the full
+  15,600-second duration. Short files kept the ordinary RIFF header.
+
 These are binary and command-level checks. Installed/portable no-PATH acceptance,
 unsupported-driver behavior and the complete release gate remain unverified here.
 

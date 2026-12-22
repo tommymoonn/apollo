@@ -5,7 +5,7 @@ use ::media::{
         draft::AudioMixDraft,
         model::{LoudnessTargets, OutputContainer, TrackGain},
     },
-    media::model::MediaFile,
+    media::{bitrate::AudioBitrate, model::MediaFile},
 };
 
 #[derive(Clone, Copy)]
@@ -20,6 +20,7 @@ pub enum MixerAction {
     Targets(LoudnessTargets),
     ResetTargets,
     Container(OutputContainer),
+    Bitrate(AudioBitrate),
 }
 
 impl Application {
@@ -106,6 +107,10 @@ impl Application {
             }
             MixerAction::Container(container) => {
                 draft.set_container(container);
+                true
+            }
+            MixerAction::Bitrate(bitrate) => {
+                draft.set_bitrate(bitrate);
                 true
             }
             MixerAction::ResetGains => {

@@ -6,12 +6,11 @@ use crate::{
     upscale::{codec_label, encoder_option_label, step_even_dimension, target_label},
 };
 use ::media::{
-    audio_extract::model::AudioExtractFormat,
     audio_mix::model::{
         AudioMixDefaults, LoudnessTargets, OutputContainer, TrackGain, TrackPolicy,
     },
     frame_capture::{frame_index::FrameStep, model::FrameCaptureFormat},
-    media::container::MediaContainer,
+    media::{bitrate::AudioBitrate, container::MediaContainer},
     upscale::{
         model::{
             CpuQuality, NvencQuality, UpscaleDefaults, UpscaleTarget, VideoCodec,
@@ -285,10 +284,10 @@ impl ApolloRoot {
         });
     }
 
-    pub(super) fn operation_default_choices<T: Copy + PartialEq + 'static, const N: usize>(
+    pub(super) fn operation_default_choices<T: Copy + PartialEq + 'static>(
         &self,
         id: &'static str,
-        choices: [(T, &'static str); N],
+        choices: impl IntoIterator<Item = (T, &'static str)>,
         selected: T,
         change: impl Fn(&mut Self, T, &mut Context<Self>) + Copy + 'static,
         (palette, window): (Palette, &Window),
@@ -346,6 +345,16 @@ impl ApolloRoot {
             [(OutputContainer::Mp4, "MP4"), (OutputContainer::Mkv, "MKV")],
             prefs.container,
             |root, value, cx| root.change_mix_defaults(|p| p.container = value, cx),
+            (palette, window),
+            cx,
+        );
+        let bitrate = self.operation_default_choices(
+            "default-mix-bitrate",
+            AudioBitrate::ALL
+                .into_iter()
+                .zip(crate::audio_extract::BITRATE_OPTIONS),
+            prefs.bitrate,
+            |root, value, cx| root.change_mix_defaults(|p| p.bitrate = value, cx),
             (palette, window),
             cx,
         );
@@ -412,6 +421,12 @@ impl ApolloRoot {
                 palette,
             ))
             .child(preference_row("Output container", None, container, palette))
+            .child(preference_row(
+                "Mix bitrate",
+                Some(crate::audio_extract::BITRATE_HINT),
+                bitrate,
+                palette,
+            ))
             .child(preference_row(
                 "Keep original tracks",
                 None,
@@ -876,12 +891,9 @@ impl ApolloRoot {
         let prefs = self.core.settings().operations.audio_extract;
         let formats = self.operation_default_choices(
             "default-extract-format",
-            [
-                AudioExtractFormat::Original,
-                AudioExtractFormat::Aac,
-                AudioExtractFormat::Flac,
-            ]
-            .map(|format| (format, crate::audio_extract::format_label(format))),
+            crate::audio_extract::FORMATS
+                .into_iter()
+                .zip(crate::audio_extract::FORMAT_OPTIONS),
             prefs.format,
             |root, format, cx| {
                 root.change_operation_defaults(|prefs| prefs.audio_extract.format = format, cx)
@@ -889,6 +901,35 @@ impl ApolloRoot {
             (palette, window),
             cx,
         );
+        let quality = crate::audio_extract::QualityChoice::extract(prefs.format, prefs.quality)
+            .map(|choice| {
+                let selector = self.operation_default_choices(
+                    "default-extract-quality",
+                    choice.labels.iter().copied().enumerate(),
+                    choice.selected,
+                    |root, index, cx| {
+                        root.change_operation_defaults(
+                            |prefs| {
+                                let extract = &mut prefs.audio_extract;
+                                crate::audio_extract::set_quality(
+                                    &mut extract.quality,
+                                    extract.format,
+                                    index,
+                                )
+                            },
+                            cx,
+                        )
+                    },
+                    (palette, window),
+                    cx,
+                );
+                preference_row(
+                    choice.name,
+                    Some(choice.hints[choice.selected]),
+                    selector,
+                    palette,
+                )
+            });
         div()
             .flex()
             .flex_col()
@@ -902,6 +943,7 @@ impl ApolloRoot {
                 formats,
                 palette,
             ))
+            .children(quality)
     }
 
     fn frame_capture_defaults_surface(

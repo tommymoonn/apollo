@@ -1,6 +1,7 @@
 use std::{fmt, path::PathBuf};
 
 use crate::media::{
+    bitrate::AudioBitrate,
     container::MediaContainer,
     model::{AudioStream, MediaFile},
 };
@@ -243,6 +244,7 @@ pub struct AudioMixRequest {
     pub keep_source_tracks: bool,
     pub normalization: LoudnessNormalization,
     pub container: OutputContainer,
+    pub bitrate: AudioBitrate,
 }
 
 /// Source-relative track selection, not a stream index carried between files.
@@ -261,6 +263,7 @@ pub struct AudioMixDefaults {
     pub normalization_enabled: bool,
     pub targets: LoudnessTargets,
     pub container: OutputContainer,
+    pub bitrate: AudioBitrate,
 }
 
 impl Default for AudioMixDefaults {
@@ -272,6 +275,7 @@ impl Default for AudioMixDefaults {
             normalization_enabled: false,
             targets: LoudnessTargets::default(),
             container: OutputContainer::Mp4,
+            bitrate: AudioBitrate::Kbps320,
         }
     }
 }

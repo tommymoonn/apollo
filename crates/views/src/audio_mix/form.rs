@@ -433,10 +433,9 @@ impl ApolloRoot {
         palette: Palette,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> [Div; 4] {
+    ) -> [Div; 3] {
         self.ensure_mixer_controls(window, cx);
         [
-            components::separator(palette),
             self.mixer_tracks(palette, window, cx),
             components::separator(palette),
             self.mixer_options(palette, window, cx),

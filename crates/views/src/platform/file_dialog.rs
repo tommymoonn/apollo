@@ -43,7 +43,10 @@ impl OutputFormatExt for OutputFormat {
             Self::Mkv => "mkv",
             Self::Mka => "mka",
             Self::M4a => "m4a",
+            Self::Mp3 => "mp3",
+            Self::Opus => "opus",
             Self::Flac => "flac",
+            Self::Wav => "wav",
             Self::Png => "png",
             Self::Jpeg => "jpg",
             Self::Json => "json",
@@ -57,7 +60,10 @@ impl OutputFormatExt for OutputFormat {
             Self::Mkv => "Matroska video (*.mkv)",
             Self::Mka => "Matroska audio (*.mka)",
             Self::M4a => "MPEG-4 audio (*.m4a)",
+            Self::Mp3 => "MP3 audio (*.mp3)",
+            Self::Opus => "Opus audio (*.opus)",
             Self::Flac => "FLAC audio (*.flac)",
+            Self::Wav => "WAV audio (*.wav)",
             Self::Png => "PNG image (*.png)",
             Self::Jpeg => "JPEG image (*.jpg)",
             Self::Json => "Apollo theme (*.json)",
@@ -70,7 +76,10 @@ impl OutputFormatExt for OutputFormat {
             Self::Mkv => "*.mkv",
             Self::Mka => "*.mka",
             Self::M4a => "*.m4a",
+            Self::Mp3 => "*.mp3",
+            Self::Opus => "*.opus",
             Self::Flac => "*.flac",
+            Self::Wav => "*.wav",
             Self::Png => "*.png",
             Self::Jpeg => "*.jpg",
             Self::Json => "*.json",
@@ -716,7 +725,10 @@ mod tests {
         for (format, extension, pattern) in [
             (OutputFormat::Mka, "mka", "*.mka"),
             (OutputFormat::M4a, "m4a", "*.m4a"),
+            (OutputFormat::Mp3, "mp3", "*.mp3"),
+            (OutputFormat::Opus, "opus", "*.opus"),
             (OutputFormat::Flac, "flac", "*.flac"),
+            (OutputFormat::Wav, "wav", "*.wav"),
         ] {
             assert_eq!(format.extension(), extension);
             assert_eq!(format.filter_pattern(), pattern);

@@ -11,12 +11,15 @@ use ::media::{
     audio_mix::{
         command::{AudioMixCommandError, build_audio_mix_invocation},
         model::{
-            AudioMixRequest, LoudnessNormalization, LoudnessTargets, OutputContainer,
-            SelectedAudioTrack, TrackGain,
+            AudioMixDefaults, AudioMixRequest, LoudnessNormalization, LoudnessTargets,
+            OutputContainer, SelectedAudioTrack, TrackGain,
         },
         validation::{AudioMixValidationError, validate_audio_mix_request},
     },
-    media::model::{AudioStream, MediaFile, MediaStream, StreamKind, VideoStream},
+    media::{
+        bitrate::AudioBitrate,
+        model::{AudioStream, MediaFile, MediaStream, StreamKind, VideoStream},
+    },
 };
 
 static NEXT_TEMP_DIRECTORY: AtomicU64 = AtomicU64::new(0);
@@ -72,6 +75,7 @@ fn valid_request(temp: &TestDirectory) -> AudioMixRequest {
         input: temp.path().join("input.mkv"),
         output: temp.path().join("mixed.mp4"),
         selected_tracks: vec![default_track(1), default_track(7)],
+        bitrate: AudioBitrate::Kbps320,
         keep_source_tracks: false,
         normalization: LoudnessNormalization::Off,
         container: OutputContainer::Mp4,
@@ -685,6 +689,14 @@ fn mixed_audio_encoding_and_metadata_policy_is_explicit_for_both_containers() {
     let mut request = valid_request(&temp);
     let media = media(request.input.clone());
 
+    for bitrate in AudioBitrate::ALL {
+        request.bitrate = bitrate;
+        assert_eq!(
+            option_values(&invocation_args(&request, &media), "-b:a:0"),
+            vec![format!("{}k", bitrate.kbps())]
+        );
+    }
+    request.bitrate = AudioMixDefaults::default().bitrate;
     let mp4_args = invocation_args(&request, &media);
     assert_eq!(option_values(&mp4_args, "-c:a:0"), vec!["aac"]);
     assert_eq!(option_values(&mp4_args, "-b:a:0"), vec!["320k"]);
@@ -726,6 +738,7 @@ fn input_and_output_paths_with_spaces_remain_individual_arguments() {
         input: temp.path().join("source video with spaces.mkv"),
         output: temp.path().join("mixed output with spaces.mp4"),
         selected_tracks: vec![default_track(1), default_track(3)],
+        bitrate: AudioBitrate::Kbps320,
         keep_source_tracks: false,
         normalization: LoudnessNormalization::Off,
         container: OutputContainer::Mp4,

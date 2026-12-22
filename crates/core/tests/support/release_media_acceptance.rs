@@ -15,6 +15,7 @@ use ::media::{
     },
     frame_capture::model::{FrameCaptureFormat, FrameCaptureRequest, FrameTimestamp},
     media::{
+        bitrate::AudioBitrate,
         container::MediaContainer,
         intake::{MediaIntake, MediaLoadStart, SourceIdentity},
         model::MediaFile,
@@ -236,6 +237,7 @@ fn mixed_batch(tools: &MediaTools, identity: &SourceIdentity, media: &MediaFile,
         output: directory.join("batch-audio.flac"),
         audio_stream_index: second.audio_streams[1].stream_index,
         format: AudioExtractFormat::Flac,
+        quality: Default::default(),
     });
     let frame = QueuedOperation::FrameCapture(FrameCaptureRequest {
         input: second.path.clone(),
@@ -317,6 +319,7 @@ fn audio_mix(tools: &MediaTools, identity: &SourceIdentity, media: &MediaFile, d
                     SelectedAudioTrack::new(track.stream_index, TrackGain::from_tenths_db(-30))
                 })
                 .collect(),
+            bitrate: AudioBitrate::Kbps320,
             keep_source_tracks: false,
             normalization,
             container: OutputContainer::Mp4,
@@ -374,13 +377,17 @@ fn audio_extract(
     for (format, codec) in [
         (AudioExtractFormat::Original, "aac"),
         (AudioExtractFormat::Aac, "aac"),
+        (AudioExtractFormat::Mp3, "mp3"),
+        (AudioExtractFormat::Opus, "opus"),
         (AudioExtractFormat::Flac, "flac"),
+        (AudioExtractFormat::Wav, "pcm_s24le"),
     ] {
         let request = AudioExtractRequest {
             input: media.path.clone(),
             output: directory.join(format!("audio.{}", format.extension())),
             audio_stream_index: media.audio_streams[1].stream_index,
             format,
+            quality: Default::default(),
         };
         settle_queued(
             tools,

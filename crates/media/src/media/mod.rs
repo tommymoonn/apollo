@@ -1,4 +1,5 @@
 pub mod batch;
+pub mod bitrate;
 pub mod container;
 pub mod error;
 pub mod execution;

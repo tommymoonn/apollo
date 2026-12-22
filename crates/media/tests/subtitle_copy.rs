@@ -6,7 +6,9 @@ use ::media::{
         model::{AudioMixRequest, LoudnessNormalization, OutputContainer, SelectedAudioTrack},
         validation::validate_audio_mix_request,
     },
-    media::{container::MediaContainer, probe::probe_media, tools::MediaTools},
+    media::{
+        bitrate::AudioBitrate, container::MediaContainer, probe::probe_media, tools::MediaTools,
+    },
     remux::{
         command::build_remux_invocation, model::RemuxRequest, validation::validate_remux_request,
     },
@@ -117,6 +119,7 @@ fn real_mix_and_remux_preserve_subtitles_and_video() {
             output: dir.path().join(format!("mixed.{ext}")),
             container,
             selected_tracks: vec![SelectedAudioTrack::with_default_gain(1)],
+            bitrate: AudioBitrate::Kbps320,
             keep_source_tracks: container == OutputContainer::Mkv,
             normalization: LoudnessNormalization::Off,
         };

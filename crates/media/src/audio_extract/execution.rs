@@ -41,6 +41,8 @@ impl AudioExtractPreparationError {
                     MediaError::missing_stream(error.to_string())
                 }
                 AudioExtractValidationError::StreamIsNotAudio { .. }
+                | AudioExtractValidationError::Mp3ChannelLayout { .. }
+                | AudioExtractValidationError::OpusChannelLayout { .. }
                 | AudioExtractValidationError::OutputExtensionMismatch { .. } => {
                     MediaError::invalid_request(error.to_string())
                 }
@@ -117,6 +119,7 @@ mod tests {
                 output: directory.path().join("out.mka"),
                 audio_stream_index: index,
                 format: AudioExtractFormat::Original,
+                quality: Default::default(),
             };
             let (_, _, duration) = prepare_audio_extract_operation(
                 &tools,

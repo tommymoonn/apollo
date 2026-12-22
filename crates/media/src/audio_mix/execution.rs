@@ -81,7 +81,7 @@ pub fn prepare_audio_mix_operation(
 mod tests {
     use super::*;
     use crate::audio_mix::model::{LoudnessNormalization, OutputContainer, SelectedAudioTrack};
-    use crate::media::{error::MediaErrorKind, model::*};
+    use crate::media::{bitrate::AudioBitrate, error::MediaErrorKind, model::*};
     use std::{
         fs,
         path::{Path, PathBuf},
@@ -159,6 +159,7 @@ mod tests {
                 SelectedAudioTrack::with_default_gain(1),
                 SelectedAudioTrack::with_default_gain(3),
             ],
+            bitrate: AudioBitrate::Kbps320,
             keep_source_tracks: false,
             normalization: LoudnessNormalization::Off,
             container: OutputContainer::Mp4,

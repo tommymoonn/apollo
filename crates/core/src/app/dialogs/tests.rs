@@ -108,9 +108,24 @@ fn extraction_and_capture_save_requests_follow_format() {
             "recording-audio.m4a",
         ),
         (
+            AudioExtractFormat::Mp3,
+            OutputFormat::Mp3,
+            "recording-audio.mp3",
+        ),
+        (
+            AudioExtractFormat::Opus,
+            OutputFormat::Opus,
+            "recording-audio.opus",
+        ),
+        (
             AudioExtractFormat::Flac,
             OutputFormat::Flac,
             "recording-audio.flac",
+        ),
+        (
+            AudioExtractFormat::Wav,
+            OutputFormat::Wav,
+            "recording-audio.wav",
         ),
     ] {
         audio.set_format(format);

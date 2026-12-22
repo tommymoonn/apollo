@@ -409,9 +409,9 @@ fn provisional_operation_edits_survive_metadata_and_preserve_readiness() {
         queue::entries::EntrySeed,
     };
     use ::media::{
-        audio_extract::model::AudioExtractFormat,
+        audio_extract::model::{AudioExtractFormat, AudioExtractQuality},
         audio_mix::model::{LoudnessTargets, OutputContainer},
-        media::{batch::BatchInspectedMedia, container::MediaContainer},
+        media::{batch::BatchInspectedMedia, bitrate::AudioBitrate, container::MediaContainer},
         remux::validation::RemuxValidationError,
         upscale::model::{
             CpuQuality, EncoderQuality, UpscaleTarget, VideoCodec, VideoEncoderSelection,
@@ -443,6 +443,7 @@ fn provisional_operation_edits_survive_metadata_and_preserve_readiness() {
     let targets = LoudnessTargets::from_tenths(-180, -15, 90);
     assert!(app.edit_audio_mix(session, MixerAction::Container(OutputContainer::Mkv)));
     assert!(app.edit_audio_mix(session, MixerAction::KeepSourceTracks(true)));
+    assert!(app.edit_audio_mix(session, MixerAction::Bitrate(AudioBitrate::Kbps192)));
     assert!(app.edit_audio_mix(session, MixerAction::Normalize(true)));
     assert!(app.edit_audio_mix(session, MixerAction::Targets(targets)));
     assert!(!app.edit_audio_mix(session, MixerAction::Toggle(8)));
@@ -455,6 +456,11 @@ fn provisional_operation_edits_survive_metadata_and_preserve_readiness() {
     assert!(app.select_operation(Operation::AudioExtract));
     let (_, draft) = app.audio_extract_draft_mut(session).unwrap();
     draft.set_format(AudioExtractFormat::Flac);
+    let extract_quality = AudioExtractQuality {
+        mp3: AudioBitrate::Kbps320,
+        ..draft.quality()
+    };
+    draft.set_quality(extract_quality);
     draft.set_output_filename_stem("extracted".into());
     assert_eq!(draft.selected_stream_index(), None);
     let stale = InputDialogOrigin::capture(&app);
@@ -524,6 +530,7 @@ fn provisional_operation_edits_survive_metadata_and_preserve_readiness() {
     let (_, metadata, draft) = app.audio_extract_context().unwrap();
     assert!(metadata.is_some());
     assert_eq!(draft.format(), AudioExtractFormat::Flac);
+    assert_eq!(draft.quality(), extract_quality);
     assert_eq!(draft.selected_stream_index(), Some(first_audio));
     assert_eq!(draft.output_path(), preferred.join("extracted.flac"));
     let extract_output = custom.join("picked.flac");
@@ -546,6 +553,7 @@ fn provisional_operation_edits_survive_metadata_and_preserve_readiness() {
     assert!(metadata.is_some());
     assert_eq!(draft.container(), OutputContainer::Mkv);
     assert!(draft.keep_source_tracks());
+    assert_eq!(draft.bitrate(), AudioBitrate::Kbps192);
     assert!(draft.normalization_enabled());
     assert_eq!(draft.normalization_targets(), targets);
     assert_eq!(draft.output_path(), mix_output);

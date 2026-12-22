@@ -3308,6 +3308,7 @@ mod tests {
                     .join(format!("extract.{}", format.extension())),
                 audio_stream_index: 1,
                 format,
+                quality: Default::default(),
             }));
         }
         use ::media::frame_capture::model::{
@@ -3960,6 +3961,7 @@ mod tests {
             output,
             audio_stream_index: 1,
             format: AudioExtractFormat::Aac,
+            quality: Default::default(),
         })
     }
 

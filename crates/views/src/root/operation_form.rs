@@ -3,11 +3,11 @@
 use super::ApolloRoot;
 use ::ui::{
     components::{self, ActionState, Button, Tone},
-    design::{METRICS as M, Palette, ui_px},
+    design::{METRICS as M, Palette, TextRole, ui_px},
 };
 use app_core::app::{Operation, QueueAction, queue::QueueEffect};
 use app_core::settings::shortcuts::Command;
-use gpui::{App, Context, FocusHandle, Window, div, prelude::*};
+use gpui::{App, Context, FocusHandle, Window, div, prelude::*, rgba};
 
 struct OutputControls {
     operation: Operation,
@@ -24,8 +24,17 @@ struct FormatControl {
     _subscription: gpui::Subscription,
 }
 
+struct QualityControl {
+    session: u64,
+    operation: Operation,
+    labels: &'static [&'static str],
+    input: gpui::Entity<::ui::dropdown::Dropdown>,
+    _subscription: gpui::Subscription,
+}
+
 pub(super) struct OperationPresentation {
     output_controls: Option<OutputControls>,
+    quality_control: Option<QualityControl>,
     format_control: Option<FormatControl>,
     browse_focus: FocusHandle,
 }
@@ -34,6 +43,7 @@ impl OperationPresentation {
     pub(super) fn new(cx: &mut Context<ApolloRoot>) -> Self {
         Self {
             output_controls: None,
+            quality_control: None,
             format_control: None,
             browse_focus: cx.focus_handle().tab_stop(true).tab_index(0),
         }
@@ -76,11 +86,7 @@ impl ApolloRoot {
             let format = cx.new(|cx| Dropdown::new("Output format", labels, format_index, cx));
             let format_subscription =
                 cx.subscribe(&format, move |root, _, change: &Selected, cx| {
-                    if !root.can_navigate()
-                        || !root.operation_editing_enabled()
-                        || root.operation_session(operation) != Some(session)
-                        || root.output_composing(session, cx)
-                    {
+                    if !root.output_choice_editable(operation, session, cx) {
                         return;
                     }
                     let selected = match operation {
@@ -131,6 +137,18 @@ impl ApolloRoot {
                         .map(|_| "Unsupported subtitles will be left out of the output.");
                     format.set_option_hint(index, hint, cx);
                 }
+            } else if operation == Operation::AudioExtract {
+                let context = self.core.audio_extract_context();
+                for (index, choice) in crate::audio_extract::FORMATS.into_iter().enumerate() {
+                    let hint = context.and_then(|(_, media, draft)| {
+                        crate::audio_extract::format_hint(
+                            choice,
+                            media?,
+                            draft.selected_stream_index(),
+                        )
+                    });
+                    format.set_option_hint(index, hint, cx);
+                }
             } else if operation == Operation::VideoUpscale {
                 let source = self.core.upscale_context().and_then(|(_, media, _)| media);
                 for (index, container) in crate::remux::FORMATS.into_iter().enumerate() {
@@ -142,6 +160,111 @@ impl ApolloRoot {
             format.sync(format_index, enabled, palette, cx)
         });
         Some(div().flex_shrink_0().child(format))
+    }
+
+    fn output_choice_editable(&self, operation: Operation, session: u64, cx: &App) -> bool {
+        self.can_navigate()
+            && self.operation_editing_enabled()
+            && self.operation_session(operation) == Some(session)
+            && !self.output_composing(session, cx)
+    }
+
+    /// The bitrate or bit-depth row. Fixed-quality formats keep the row so Output never moves.
+    fn operation_quality_row(
+        &mut self,
+        operation: Operation,
+        session: u64,
+        enabled: bool,
+        palette: Palette,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::Div> {
+        use crate::audio_extract::{QualityChoice, fixed_quality};
+        use ::media::media::bitrate::AudioBitrate;
+        use ::ui::dropdown::{Dropdown, Selected};
+        let choice = match operation {
+            Operation::AudioMix => self.core.audio_mix_context().map(|(_, _, draft)| {
+                Ok(QualityChoice {
+                    name: "Mix bitrate",
+                    ..QualityChoice::bitrate(draft.bitrate())
+                })
+            }),
+            Operation::AudioExtract => self.core.audio_extract_context().map(|(_, _, draft)| {
+                QualityChoice::extract(draft.format(), draft.quality())
+                    .ok_or(fixed_quality(draft.format()))
+            }),
+            _ => None,
+        }?;
+        let row = |label: &'static str| {
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(ui_px(M.compact))
+                .min_h(ui_px(M.compact_height))
+                .flex_wrap()
+                .child(if operation == Operation::AudioMix {
+                    // Match the option headings directly above it.
+                    components::heading(label)
+                } else {
+                    TextRole::Control.apply(div()).child(label)
+                })
+        };
+        let choice = match choice {
+            Ok(choice) => choice,
+            Err(fixed) => {
+                return Some(
+                    row("Bitrate").child(
+                        TextRole::Secondary
+                            .apply(div())
+                            .text_color(rgba(palette.secondary()))
+                            .child(fixed),
+                    ),
+                );
+            }
+        };
+        if self
+            .operation_ui
+            .quality_control
+            .as_ref()
+            .is_none_or(|control| {
+                control.session != session
+                    || control.operation != operation
+                    || control.labels != choice.labels
+            })
+        {
+            let input = cx.new(|cx| Dropdown::new(choice.name, choice.labels, choice.selected, cx));
+            let subscription = cx.subscribe(&input, move |root, _, change: &Selected, cx| {
+                if !root.output_choice_editable(operation, session, cx) {
+                    return;
+                }
+                if operation == Operation::AudioMix {
+                    root.core.edit_audio_mix(
+                        session,
+                        app_core::app::audio_mix::MixerAction::Bitrate(AudioBitrate::ALL[change.0]),
+                    );
+                } else if let Some((_, draft)) = root.core.audio_extract_draft_mut(session) {
+                    let mut quality = draft.quality();
+                    crate::audio_extract::set_quality(&mut quality, draft.format(), change.0);
+                    draft.set_quality(quality);
+                }
+                cx.notify();
+            });
+            self.operation_ui.quality_control = Some(QualityControl {
+                session,
+                operation,
+                labels: choice.labels,
+                input,
+                _subscription: subscription,
+            });
+        }
+        let input = self.operation_ui.quality_control.as_ref()?.input.clone();
+        input.update(cx, |input, cx| {
+            for (index, &hint) in choice.hints.iter().enumerate() {
+                input.set_option_hint(index, Some(hint), cx);
+            }
+            input.sync(choice.selected, enabled, palette, cx);
+        });
+        Some(row(choice.name).child(input))
     }
 
     pub(super) fn operation_form(
@@ -298,6 +421,8 @@ impl ApolloRoot {
             palette,
             cx,
         );
+        let quality_row =
+            self.operation_quality_row(operation, session, actions_enabled, palette, cx);
         let mut browse = Button::new("browse-output", "Browse", Tone::Standard);
         browse.alternate_labels = &["Browse"];
         if self.intake.is_pending() && self.intake.is_browsing_output() {
@@ -371,6 +496,16 @@ impl ApolloRoot {
             .min_w_0()
             .children(upscale_sections)
             .children(frame_sections)
+            .children(mixer_sections.into_iter().flatten())
+            .children(extract_sections.into_iter().flatten())
+            .children(quality_row.map(|row| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(ui_px(M.related))
+                    .child(row)
+                    .child(components::separator(palette))
+            }))
             .child(
                 output::OutputRow {
                     format,
@@ -382,10 +517,6 @@ impl ApolloRoot {
                 }
                 .render(palette, window),
             )
-            // Inspection can add dozens of rows. Keep the live output controls
-            // ahead of that growth in both visual and keyboard order.
-            .children(mixer_sections.into_iter().flatten())
-            .children(extract_sections.into_iter().flatten())
             .children(
                 self.core
                     .source_workspace_error()
@@ -612,6 +743,14 @@ impl ApolloRoot {
             .is_some_and(|field| self.operation_session(field.operation) != Some(field.session))
         {
             self.operation_ui.format_control = None;
+        }
+        if self
+            .operation_ui
+            .quality_control
+            .as_ref()
+            .is_some_and(|field| self.operation_session(field.operation) != Some(field.session))
+        {
+            self.operation_ui.quality_control = None;
         }
     }
 }

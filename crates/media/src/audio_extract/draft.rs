@@ -1,7 +1,7 @@
 //! Editable operation configuration and typed request construction.
 
 use super::{
-    model::{AudioExtractDefaults, AudioExtractFormat, AudioExtractRequest},
+    model::{AudioExtractDefaults, AudioExtractFormat, AudioExtractQuality, AudioExtractRequest},
     validation::{AudioExtractValidationError, validate_audio_extract_request},
 };
 use crate::media::{model::MediaFile, output_name::OutputNameState};
@@ -14,6 +14,7 @@ use std::{
 pub struct AudioExtractDraft {
     selected_stream_index: Option<u32>,
     format: AudioExtractFormat,
+    quality: AudioExtractQuality,
     output_name: OutputNameState,
 }
 
@@ -32,6 +33,7 @@ impl AudioExtractDraft {
         Self {
             selected_stream_index: None,
             format: defaults.format,
+            quality: defaults.quality,
             output_name: OutputNameState::new(path, default_output_stem(path, 0, None)),
         }
     }
@@ -52,6 +54,7 @@ impl AudioExtractDraft {
         let mut state = Self {
             selected_stream_index: Some(request.audio_stream_index),
             format: request.format,
+            quality: request.quality,
             output_name: OutputNameState::new(
                 &media.path,
                 default_output_stem(
@@ -112,6 +115,14 @@ impl AudioExtractDraft {
         self.format = format;
     }
 
+    pub fn quality(&self) -> AudioExtractQuality {
+        self.quality
+    }
+
+    pub fn set_quality(&mut self, quality: AudioExtractQuality) {
+        self.quality = quality;
+    }
+
     pub fn output_path(&self) -> PathBuf {
         self.output_name.path(self.format.extension())
     }
@@ -146,6 +157,7 @@ impl AudioExtractDraft {
             output: self.output_path(),
             audio_stream_index: self.selected_stream_index?,
             format: self.format,
+            quality: self.quality,
         })
     }
 
@@ -204,7 +216,10 @@ mod tests {
     use crate::test_fixtures::audio_extract::media;
     use std::{ffi::OsString, path::PathBuf};
 
-    use crate::{audio_extract::model::AudioExtractFormat, media::model::StreamKind};
+    use crate::{
+        audio_extract::model::{AudioExtractFormat, OpusBitrate, WavBitDepth},
+        media::{bitrate::AudioBitrate, model::StreamKind},
+    };
 
     use super::*;
 
@@ -282,13 +297,40 @@ mod tests {
         state.set_output_filename_stem(OsString::from("dialogue final"));
         for (format, expected) in [
             (AudioExtractFormat::Aac, "captures/dialogue final.m4a"),
+            (AudioExtractFormat::Mp3, "captures/dialogue final.mp3"),
+            (AudioExtractFormat::Opus, "captures/dialogue final.opus"),
             (AudioExtractFormat::Flac, "captures/dialogue final.flac"),
+            (AudioExtractFormat::Wav, "captures/dialogue final.wav"),
             (AudioExtractFormat::Original, "captures/dialogue final.mka"),
         ] {
             state.set_format(format);
             assert_eq!(state.output_path(), PathBuf::from(expected));
         }
         assert!(state.output_is_customized());
+    }
+
+    #[test]
+    fn quality_choices_survive_format_switches_and_restored_requests() {
+        let media = media();
+        let quality = AudioExtractQuality {
+            aac: AudioBitrate::Kbps128,
+            mp3: AudioBitrate::Kbps320,
+            opus: OpusBitrate::Kbps96,
+            wav: WavBitDepth::Bits16,
+        };
+        let mut state = AudioExtractDraft::seeded(
+            &media,
+            AudioExtractDefaults {
+                format: AudioExtractFormat::Mp3,
+                quality,
+            },
+        );
+        state.set_format(AudioExtractFormat::Original);
+        state.set_format(AudioExtractFormat::Opus);
+        let request = state.validated_request(&media).unwrap();
+        assert_eq!(request.quality, quality);
+        let restored = AudioExtractDraft::from_request(&media, &request);
+        assert_eq!(restored.request(&media), Some(request));
     }
 
     #[test]

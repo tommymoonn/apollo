@@ -133,7 +133,7 @@ pub(crate) fn build_audio_mix_invocation_to(
         OsString::from("-c:a:0"),
         OsString::from("aac"),
         OsString::from("-b:a:0"),
-        OsString::from("320k"),
+        format!("{}k", request.bitrate.kbps()).into(),
         OsString::from("-ar:a:0"),
         OsString::from("48000"),
         OsString::from("-metadata:s:a:0"),

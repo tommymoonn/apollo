@@ -4,12 +4,15 @@
 
 ### Added
 
+- Audio Extract can now save MP3, Opus and WAV. Choose a bitrate for AAC, MP3 and Opus, or 16-bit or 24-bit for WAV, per file or in Settings > Operations. Apollo remembers the choice for each format and never downmixes: MP3 accepts mono and stereo tracks, and Opus accepts the channel layouts its encoder supports.
+- Audio Mix has a bitrate choice from 128 to 320 kbps. The default stays at 320 kbps.
 - Media info in the source workspace header shows the container, duration, size, bitrate and every stream, with a button that copies the details as text.
 - Upscale now offers MKV alongside MP4, with a default in Settings > Operations. Upscale prefers the format that keeps all subtitles and respects manual choices. Format tooltips explain AAC conversion and omitted subtitles or attachments. Both formats copy chapters and supported metadata.
 - Audio Mix can keep every original audio track alongside the default mix. Enable Keep original tracks per file or in Settings > Operations.
 
 ### Changed
 
+- Audio Mix and Audio Extract place Output below the track list and options, matching Upscale.
 - The source workspace footer puts the status message, Fix first and Start on one row. Queue progress takes space only while a queue runs, leaving more room for the form.
 
 ### Fixed

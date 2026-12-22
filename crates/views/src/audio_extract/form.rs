@@ -73,8 +73,8 @@ impl ApolloRoot {
         cx: &mut Context<Self>,
     ) -> [Div; 2] {
         [
-            components::separator(palette),
             self.extract_tracks(palette, cx),
+            components::separator(palette),
         ]
     }
 }

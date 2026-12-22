@@ -1,6 +1,6 @@
 use std::{ffi::OsString, path::Path};
 
-use super::model::{AudioExtractFormat, AudioExtractMetadata, AudioExtractRequest};
+use super::model::{AudioExtractFormat, AudioExtractMetadata, AudioExtractRequest, WavBitDepth};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FfmpegInvocation {
@@ -29,12 +29,28 @@ pub(crate) fn build_audio_extract_invocation_to(
         OsString::from(match request.format {
             AudioExtractFormat::Original => "copy",
             AudioExtractFormat::Aac => "aac",
+            AudioExtractFormat::Mp3 => "libmp3lame",
+            AudioExtractFormat::Opus => "libopus",
             AudioExtractFormat::Flac => "flac",
+            AudioExtractFormat::Wav => match request.quality.wav {
+                WavBitDepth::Bits16 => "pcm_s16le",
+                WavBitDepth::Bits24 => "pcm_s24le",
+            },
         }),
     ];
 
-    if request.format == AudioExtractFormat::Aac {
-        args.extend([OsString::from("-b:a"), OsString::from("256k")]);
+    let kbps = match request.format {
+        AudioExtractFormat::Aac => Some(request.quality.aac.kbps()),
+        AudioExtractFormat::Mp3 => Some(request.quality.mp3.kbps()),
+        AudioExtractFormat::Opus => Some(request.quality.opus.kbps()),
+        AudioExtractFormat::Original | AudioExtractFormat::Flac | AudioExtractFormat::Wav => None,
+    };
+    if let Some(kbps) = kbps {
+        args.extend(["-b:a".into(), format!("{kbps}k").into()]);
+    }
+    if request.format == AudioExtractFormat::Wav {
+        // Plain WAV sizes overflow at 4 GiB; the muxer switches to RF64 only past that.
+        args.extend(["-rf64".into(), "auto".into()]);
     }
 
     args.extend([OsString::from("-map_metadata"), OsString::from("-1")]);
@@ -76,7 +92,10 @@ fn append_selected_track_metadata(
                 metadata.language.as_deref(),
             );
         }
-        AudioExtractFormat::Flac => {
+        AudioExtractFormat::Mp3
+        | AudioExtractFormat::Opus
+        | AudioExtractFormat::Flac
+        | AudioExtractFormat::Wav => {
             append_metadata(args, "-metadata", "title", metadata.title.as_deref());
             append_metadata(args, "-metadata", "language", metadata.language.as_deref());
         }

@@ -1,5 +1,7 @@
 //! Typed defaults for future operation drafts, never admitted requests.
-use ::media::audio_extract::model::{AudioExtractDefaults, AudioExtractFormat};
+use ::media::audio_extract::model::{
+    AudioExtractDefaults, AudioExtractFormat, OpusBitrate, WavBitDepth,
+};
 use ::media::audio_mix::model::{
     AudioMixDefaults, LoudnessTargets, OutputContainer, TrackGain, TrackPolicy,
 };
@@ -7,7 +9,7 @@ use ::media::frame_capture::{
     frame_index::FrameStep,
     model::{FrameCaptureDefaults, FrameCaptureFormat},
 };
-use ::media::media::container::MediaContainer;
+use ::media::media::{bitrate::AudioBitrate, container::MediaContainer};
 use ::media::remux::model::RemuxDefaults;
 use ::media::upscale::model::{
     CpuQuality, NvencQuality, UpscaleDefaults, UpscaleTarget, VideoCodec, VideoEncoderSelection,
@@ -68,6 +70,25 @@ impl OperationDefaults {
     }
 }
 
+/// Match a stored number to an offered choice; anything else keeps the default.
+fn stored_choice<T: Copy, V: Into<u64>, const N: usize>(
+    value: &serde_json::Value,
+    key: &str,
+    choices: [T; N],
+    number: fn(T) -> V,
+    default: T,
+) -> T {
+    value
+        .get(key)
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|stored| {
+            choices
+                .into_iter()
+                .find(|&choice| number(choice).into() == stored)
+        })
+        .unwrap_or(default)
+}
+
 // Keep the persistence boundary separate from the operation's domain types.
 mod audio_mix {
     use super::*;
@@ -87,6 +108,7 @@ mod audio_mix {
             "maximum_true_peak_tenths": prefs.targets.maximum_true_peak_tenths(),
             "loudness_range_tenths": prefs.targets.loudness_range_tenths(),
             "container": prefs.container.extension(),
+            "aac_kbps": prefs.bitrate.kbps(),
         }).serialize(serializer)
     }
 
@@ -139,6 +161,13 @@ mod audio_mix {
         if value.get("container").and_then(Value::as_str) == Some("mkv") {
             prefs.container = OutputContainer::Mkv;
         }
+        prefs.bitrate = stored_choice(
+            &value,
+            "aac_kbps",
+            AudioBitrate::ALL,
+            AudioBitrate::kbps,
+            prefs.bitrate,
+        );
         Ok(prefs)
     }
 }
@@ -272,21 +301,57 @@ mod audio_extract {
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         json!({
-            "format": match prefs.format { AudioExtractFormat::Original => "original", AudioExtractFormat::Aac => "aac", AudioExtractFormat::Flac => "flac" },
-        }).serialize(serializer)
+            "format": match prefs.format {
+                AudioExtractFormat::Original => "original",
+                AudioExtractFormat::Aac => "aac",
+                AudioExtractFormat::Mp3 => "mp3",
+                AudioExtractFormat::Opus => "opus",
+                AudioExtractFormat::Flac => "flac",
+                AudioExtractFormat::Wav => "wav",
+            },
+            "aac_kbps": prefs.quality.aac.kbps(),
+            "mp3_kbps": prefs.quality.mp3.kbps(),
+            "opus_kbps": prefs.quality.opus.kbps(),
+            "wav_bits": prefs.quality.wav.bits(),
+        })
+        .serialize(serializer)
     }
 
     pub(super) fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<AudioExtractDefaults, D::Error> {
         let value = Value::deserialize(deserializer)?;
-        Ok(AudioExtractDefaults {
-            format: match value.get("format").and_then(Value::as_str) {
-                Some("aac") => AudioExtractFormat::Aac,
-                Some("flac") => AudioExtractFormat::Flac,
-                _ => AudioExtractFormat::Original,
-            },
-        })
+        let mut prefs = AudioExtractDefaults::default();
+        prefs.format = match value.get("format").and_then(Value::as_str) {
+            Some("aac") => AudioExtractFormat::Aac,
+            Some("mp3") => AudioExtractFormat::Mp3,
+            Some("opus") => AudioExtractFormat::Opus,
+            Some("flac") => AudioExtractFormat::Flac,
+            Some("wav") => AudioExtractFormat::Wav,
+            _ => prefs.format,
+        };
+        let quality = &mut prefs.quality;
+        for (key, bitrate) in [
+            ("aac_kbps", &mut quality.aac),
+            ("mp3_kbps", &mut quality.mp3),
+        ] {
+            *bitrate = stored_choice(&value, key, AudioBitrate::ALL, AudioBitrate::kbps, *bitrate);
+        }
+        quality.opus = stored_choice(
+            &value,
+            "opus_kbps",
+            OpusBitrate::ALL,
+            OpusBitrate::kbps,
+            quality.opus,
+        );
+        quality.wav = stored_choice(
+            &value,
+            "wav_bits",
+            WavBitDepth::ALL,
+            WavBitDepth::bits,
+            quality.wav,
+        );
+        Ok(prefs)
     }
 }
 
@@ -343,10 +408,12 @@ mod tests {
         assert_eq!(mix.track_policy, TrackPolicy::First);
         assert_eq!(mix.gain, TrackGain::ZERO);
         assert!(!mix.keep_source_tracks);
+        assert_eq!(mix.bitrate, AudioBitrate::Kbps320);
         assert!(mix.normalization_enabled);
         assert_eq!(mix.targets, LoudnessTargets::from_tenths(-205, -15, 75));
         assert_eq!(mix.container, OutputContainer::Mkv);
         prefs.operations.audio_mix.keep_source_tracks = true;
+        prefs.operations.audio_mix.bitrate = AudioBitrate::Kbps128;
         prefs.operations.audio_mix.gain = TrackGain::from_tenths_db(-35);
         let restored: AppSettings =
             serde_json::from_value(serde_json::to_value(&prefs).unwrap()).unwrap();
@@ -446,6 +513,42 @@ mod tests {
             malformed.operations.audio_extract.format,
             AudioExtractFormat::Aac
         );
+    }
+    #[test]
+    fn extract_quality_defaults_migrate_validate_and_round_trip_per_format() {
+        let parse = |extract: &str| -> AppSettings {
+            serde_json::from_str(&format!(
+                r#"{{"operations":{{"audio_extract":{extract}}}}}"#
+            ))
+            .unwrap()
+        };
+        let older = parse(r#"{"format":"aac"}"#).operations.audio_extract;
+        assert_eq!(older.format, AudioExtractFormat::Aac);
+        assert_eq!(older.quality, AudioExtractDefaults::default().quality);
+        assert_eq!(older.quality.aac, AudioBitrate::Kbps256);
+
+        let mixed = parse(
+            r#"{"format":"opus","aac_kbps":999,"mp3_kbps":320,"opus_kbps":320,"wav_bits":"16"}"#,
+        )
+        .operations
+        .audio_extract;
+        assert_eq!(mixed.format, AudioExtractFormat::Opus);
+        assert_eq!(mixed.quality.mp3, AudioBitrate::Kbps320);
+        assert_eq!(mixed.quality.aac, older.quality.aac);
+        assert_eq!(mixed.quality.opus, older.quality.opus);
+        assert_eq!(mixed.quality.wav, older.quality.wav);
+
+        for format in ["original", "aac", "mp3", "opus", "flac", "wav"] {
+            let settings = parse(&format!(
+                r#"{{"format":"{format}","aac_kbps":128,"mp3_kbps":192,"opus_kbps":96,"wav_bits":16}}"#
+            ));
+            let json = serde_json::to_value(&settings).unwrap();
+            assert_eq!(json["operations"]["audio_extract"]["format"], format);
+            assert_eq!(json["operations"]["audio_extract"]["opus_kbps"], 96);
+            assert_eq!(json["operations"]["audio_extract"]["wav_bits"], 16);
+            let restored: AppSettings = serde_json::from_value(json).unwrap();
+            assert_eq!(restored, settings);
+        }
     }
     #[test]
     fn frame_capture_defaults_validate_round_trip_and_reset_independently() {

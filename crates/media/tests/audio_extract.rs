@@ -3,10 +3,16 @@ use std::path::PathBuf;
 use ::media::{
     audio_extract::{
         command::build_audio_extract_invocation,
-        model::{AudioExtractFormat, AudioExtractMetadata, AudioExtractRequest},
+        model::{
+            AudioExtractFormat, AudioExtractMetadata, AudioExtractQuality, AudioExtractRequest,
+            OpusBitrate, WavBitDepth,
+        },
         validation::{AudioExtractValidationError, validate_audio_extract_request},
     },
-    media::model::{AudioStream, MediaFile, MediaStream, StreamKind},
+    media::{
+        bitrate::AudioBitrate,
+        model::{AudioStream, MediaFile, MediaStream, StreamKind},
+    },
 };
 
 fn request(format: AudioExtractFormat, stream_index: u32) -> AudioExtractRequest {
@@ -18,6 +24,7 @@ fn request(format: AudioExtractFormat, stream_index: u32) -> AudioExtractRequest
         )),
         audio_stream_index: stream_index,
         format,
+        quality: Default::default(),
     }
 }
 
@@ -67,12 +74,17 @@ fn media() -> MediaFile {
 
 #[test]
 fn formats_own_extensions_and_muxers() {
-    assert_eq!(AudioExtractFormat::Original.extension(), "mka");
-    assert_eq!(AudioExtractFormat::Original.ffmpeg_muxer_name(), "matroska");
-    assert_eq!(AudioExtractFormat::Aac.extension(), "m4a");
-    assert_eq!(AudioExtractFormat::Aac.ffmpeg_muxer_name(), "mp4");
-    assert_eq!(AudioExtractFormat::Flac.extension(), "flac");
-    assert_eq!(AudioExtractFormat::Flac.ffmpeg_muxer_name(), "flac");
+    for (format, extension, muxer) in [
+        (AudioExtractFormat::Original, "mka", "matroska"),
+        (AudioExtractFormat::Aac, "m4a", "mp4"),
+        (AudioExtractFormat::Mp3, "mp3", "mp3"),
+        (AudioExtractFormat::Opus, "opus", "opus"),
+        (AudioExtractFormat::Flac, "flac", "flac"),
+        (AudioExtractFormat::Wav, "wav", "wav"),
+    ] {
+        assert_eq!(format.extension(), extension);
+        assert_eq!(format.ffmpeg_muxer_name(), muxer);
+    }
 }
 
 #[test]
@@ -113,18 +125,21 @@ fn output_extension_must_match_selected_format() {
     for (format, expected) in [
         (AudioExtractFormat::Original, "mka"),
         (AudioExtractFormat::Aac, "m4a"),
+        (AudioExtractFormat::Mp3, "mp3"),
+        (AudioExtractFormat::Opus, "opus"),
         (AudioExtractFormat::Flac, "flac"),
+        (AudioExtractFormat::Wav, "wav"),
     ] {
         let mut matching = request(format, 7);
         matching.output.set_extension(expected.to_uppercase());
         assert_eq!(validate_audio_extract_request(&matching, &media()), Ok(()));
 
-        matching.output.set_extension("wav");
+        matching.output.set_extension("ac3");
         assert_eq!(
             validate_audio_extract_request(&matching, &media()),
             Err(AudioExtractValidationError::OutputExtensionMismatch {
                 expected,
-                actual: Some("wav".to_owned()),
+                actual: Some("ac3".to_owned()),
             })
         );
     }
@@ -143,6 +158,110 @@ fn aac_format_encodes_at_256k_and_maps_only_selected_audio() {
     assert_invocation(
         AudioExtractFormat::Aac,
         &["-c:a", "aac", "-b:a", "256k", "-f", "mp4"],
+    );
+}
+
+#[test]
+fn lossy_formats_encode_at_every_offered_bitrate() {
+    for bitrate in AudioBitrate::ALL {
+        let quality = AudioExtractQuality {
+            aac: bitrate,
+            mp3: bitrate,
+            ..Default::default()
+        };
+        assert_encoder(AudioExtractFormat::Aac, quality, "aac", bitrate.kbps());
+        assert_encoder(
+            AudioExtractFormat::Mp3,
+            quality,
+            "libmp3lame",
+            bitrate.kbps(),
+        );
+    }
+    for opus in OpusBitrate::ALL {
+        let quality = AudioExtractQuality {
+            opus,
+            ..Default::default()
+        };
+        assert_encoder(AudioExtractFormat::Opus, quality, "libopus", opus.kbps());
+    }
+}
+
+fn assert_encoder(
+    format: AudioExtractFormat,
+    quality: AudioExtractQuality,
+    encoder: &str,
+    kbps: u16,
+) {
+    let mut request = request(format, 7);
+    request.quality = quality;
+    let args = build_audio_extract_invocation(&request, &AudioExtractMetadata::default()).args;
+    assert!(args.windows(2).any(|pair| pair == ["-c:a", encoder]));
+    assert!(
+        args.windows(2)
+            .any(|pair| pair[0] == "-b:a" && pair[1] == *format!("{kbps}k"))
+    );
+}
+
+#[test]
+fn wav_encodes_the_selected_depth_and_allows_large_files() {
+    assert_invocation(
+        AudioExtractFormat::Wav,
+        &["-c:a", "pcm_s24le", "-rf64", "auto", "-f", "wav"],
+    );
+    let mut request = request(AudioExtractFormat::Wav, 7);
+    request.quality.wav = WavBitDepth::Bits16;
+    let args = build_audio_extract_invocation(&request, &AudioExtractMetadata::default()).args;
+    assert!(args.windows(2).any(|pair| pair == ["-c:a", "pcm_s16le"]));
+}
+
+#[test]
+fn mp3_and_opus_reject_layouts_their_encoders_cannot_keep() {
+    use AudioExtractFormat::{Aac, Flac, Mp3, Opus, Original, Wav};
+    for (channels, layout, mp3, opus) in [
+        (Some(1), Some("mono"), true, true),
+        (Some(2), Some("stereo"), true, true),
+        (Some(2), None, true, true),
+        (None, Some("stereo"), true, true),
+        (Some(3), Some("3.0"), false, true),
+        (Some(4), Some("quad"), false, true),
+        (Some(5), Some("5.0"), false, true),
+        (Some(6), Some("5.1"), false, true),
+        (Some(7), Some("6.1"), false, true),
+        (Some(8), Some("7.1"), false, true),
+        (Some(3), Some("2.1"), false, false),
+        (Some(4), Some("4.0"), false, false),
+        (Some(6), Some("5.1(side)"), false, false),
+        (Some(8), Some("7.1(wide)"), false, false),
+        (Some(12), Some("7.1.4"), false, false),
+        (Some(6), None, false, false),
+        (None, None, false, false),
+    ] {
+        let mut media = media();
+        media.audio_streams[0].channels = channels;
+        media.audio_streams[0].channel_layout = layout.map(str::to_owned);
+        for (format, accepted) in [
+            (Mp3, mp3),
+            (Opus, opus),
+            (Original, true),
+            (Aac, true),
+            (Flac, true),
+            (Wav, true),
+        ] {
+            assert_eq!(
+                validate_audio_extract_request(&request(format, 7), &media).is_ok(),
+                accepted,
+                "{format:?} {channels:?} {layout:?}"
+            );
+        }
+    }
+
+    let mut media = media();
+    media.audio_streams[0].channels = Some(6);
+    media.audio_streams[0].channel_layout = Some("5.1(side)".to_owned());
+    let error = validate_audio_extract_request(&request(Mp3, 7), &media).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "MP3 supports only mono and stereo, and this track is 5.1(side). Choose Original or WAV to keep every channel."
     );
 }
 
@@ -190,17 +309,24 @@ fn aac_m4a_uses_standalone_title_and_stream_language() {
 }
 
 #[test]
-fn flac_uses_title_and_language_vorbis_comments() {
-    let args = invocation_args(
+fn standalone_audio_formats_use_file_level_title_and_language() {
+    for format in [
+        AudioExtractFormat::Mp3,
+        AudioExtractFormat::Opus,
         AudioExtractFormat::Flac,
-        &AudioExtractMetadata {
-            title: Some("Music".to_owned()),
-            language: Some("deu".to_owned()),
-        },
-    );
+        AudioExtractFormat::Wav,
+    ] {
+        let args = invocation_args(
+            format,
+            &AudioExtractMetadata {
+                title: Some("Music".to_owned()),
+                language: Some("deu".to_owned()),
+            },
+        );
 
-    assert_metadata_pair(&args, "-metadata", "title=Music");
-    assert_metadata_pair(&args, "-metadata", "language=deu");
+        assert_metadata_pair(&args, "-metadata", "title=Music");
+        assert_metadata_pair(&args, "-metadata", "language=deu");
+    }
 }
 
 #[test]

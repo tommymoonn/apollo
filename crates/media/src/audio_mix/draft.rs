@@ -8,6 +8,7 @@ use super::{
     validation::{AudioMixValidationError, validate_audio_mix_request},
 };
 use crate::media::{
+    bitrate::AudioBitrate,
     model::{AudioStream, MediaFile},
     output_name::OutputNameState,
 };
@@ -27,6 +28,7 @@ pub struct AudioMixDraft {
     normalization_targets: LoudnessTargets,
     container: OutputContainer,
     container_chosen: bool,
+    bitrate: AudioBitrate,
     output_name: OutputNameState,
     ready_validation: AudioMixReadyValidationCache,
 }
@@ -58,6 +60,7 @@ impl AudioMixDraft {
             normalization_targets: defaults.targets,
             container: defaults.container,
             container_chosen: false,
+            bitrate: defaults.bitrate,
             output_name: OutputNameState::new(path, default_output_stem(path)),
             ready_validation: AudioMixReadyValidationCache::default(),
         }
@@ -112,6 +115,7 @@ impl AudioMixDraft {
         }
         state.keep_source_tracks = request.keep_source_tracks;
         state.set_container(request.container);
+        state.bitrate = request.bitrate;
         state.output_name.set_custom_path(request.output.clone());
         state
     }
@@ -141,6 +145,15 @@ impl AudioMixDraft {
 
     pub fn container(&self) -> OutputContainer {
         self.container
+    }
+
+    pub fn bitrate(&self) -> AudioBitrate {
+        self.bitrate
+    }
+
+    // Every bitrate is valid, so the cached readiness result stays current.
+    pub fn set_bitrate(&mut self, bitrate: AudioBitrate) {
+        self.bitrate = bitrate;
     }
 
     pub fn output_path(&self) -> PathBuf {
@@ -390,6 +403,7 @@ impl AudioMixDraft {
                 LoudnessNormalization::Off
             },
             container: self.container,
+            bitrate: self.bitrate,
         }
     }
 }
@@ -509,6 +523,7 @@ mod tests {
             normalization_enabled: true,
             targets: LoudnessTargets::from_tenths(-205, -12, 75),
             container: OutputContainer::Mkv,
+            bitrate: AudioBitrate::Kbps192,
         };
         let mut draft = AudioMixDraft::seeded(&media, defaults);
         let request = draft.validated_request(&media).unwrap();
@@ -521,6 +536,7 @@ mod tests {
             LoudnessNormalization::Enabled(defaults.targets)
         );
         assert!(request.keep_source_tracks);
+        assert_eq!(request.bitrate, defaults.bitrate);
         assert_eq!(
             AudioMixDraft::from_request(&media, &request).request(&media),
             request

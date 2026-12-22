@@ -34,7 +34,10 @@ pub enum OutputFormat {
     Mkv,
     Mka,
     M4a,
+    Mp3,
+    Opus,
     Flac,
+    Wav,
     Png,
     Jpeg,
     Json,
@@ -262,7 +265,10 @@ impl OutputDraft<'_> {
                 match draft.format() {
                     AudioExtractFormat::Original => OutputFormat::Mka,
                     AudioExtractFormat::Aac => OutputFormat::M4a,
+                    AudioExtractFormat::Mp3 => OutputFormat::Mp3,
+                    AudioExtractFormat::Opus => OutputFormat::Opus,
                     AudioExtractFormat::Flac => OutputFormat::Flac,
+                    AudioExtractFormat::Wav => OutputFormat::Wav,
                 },
             ),
             Self::FrameCapture(draft) => (

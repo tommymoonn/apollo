@@ -391,7 +391,10 @@ mod tests {
                 execution::prepare_frame_capture_operation,
                 model::{FrameCaptureFormat, FrameCaptureRequest, FrameTimestamp},
             },
-            media::{container::MediaContainer, output::OutputCollisionPolicy, probe::probe_media},
+            media::{
+                bitrate::AudioBitrate, container::MediaContainer, output::OutputCollisionPolicy,
+                probe::probe_media,
+            },
             remux::{execution::prepare_remux_operation, model::RemuxRequest},
             upscale::{
                 execution::prepare_upscale_operation,
@@ -482,6 +485,7 @@ mod tests {
                             output: case.join("extract.m4a"),
                             audio_stream_index: media.audio_streams[0].stream_index,
                             format: AudioExtractFormat::Aac,
+                            quality: Default::default(),
                         },
                         policy,
                     )
@@ -502,6 +506,7 @@ mod tests {
                                     SelectedAudioTrack::with_default_gain(stream.stream_index)
                                 })
                                 .collect(),
+                            bitrate: AudioBitrate::Kbps320,
                             keep_source_tracks: false,
                             normalization: LoudnessNormalization::Off,
                             container: OutputContainer::Mp4,
