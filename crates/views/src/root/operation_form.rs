@@ -277,6 +277,28 @@ impl ApolloRoot {
         use crate::output;
         use ::ui::text_input::{Changed, TextInput};
         use app_core::app::dialogs::OutputDraft;
+        // No setting can make these work, so the form gives way to one plain state.
+        if matches!(
+            operation,
+            Operation::AudioMix | Operation::VideoUpscale | Operation::FrameCapture
+        ) && self
+            .core
+            .source_workspace_media()
+            .is_some_and(|media| media.video_streams.is_empty())
+        {
+            // Fix first lands here with nothing to focus.
+            self.queue_ui.focus_fix = None;
+            return (
+                components::centered_state(
+                    components::StateIcon::Unavailable,
+                    "No video track",
+                    None,
+                    None,
+                    palette,
+                ),
+                None,
+            );
+        }
         let controls = crate::queue::Controls::for_app(&self.core);
         // The footer explanation already names this file's blocker when it is
         // the first fix; never repeat it beneath the output controls.
@@ -297,19 +319,8 @@ impl ApolloRoot {
         } else {
             (None, true)
         };
-        let frame_sections = if operation == Operation::FrameCapture {
-            let has_no_video = self
-                .core
-                .frame_context()
-                .is_some_and(|(media, _)| media.video_streams.is_empty());
-            let form = self.frame_form(palette, window, cx);
-            if has_no_video {
-                return (form, None);
-            }
-            Some(form)
-        } else {
-            None
-        };
+        let frame_sections =
+            (operation == Operation::FrameCapture).then(|| self.frame_form(palette, window, cx));
         let snapshot = match operation {
             Operation::Remux => crate::remux::output_snapshot(&self.core, footer_owns_source),
             Operation::AudioMix => crate::audio_mix::output_snapshot(&mut self.core),
@@ -323,7 +334,7 @@ impl ApolloRoot {
                 components::centered_state(
                     components::StateIcon::Error,
                     "Source unavailable",
-                    "Return to file selection or the queue and choose a source.",
+                    Some("Return to file selection or the queue and choose a source.".into()),
                     None,
                     palette,
                 ),

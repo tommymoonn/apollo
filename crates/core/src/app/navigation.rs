@@ -29,6 +29,13 @@ impl Operation {
             Self::FrameCapture => "Frame Capture",
         }
     }
+
+    pub(crate) const fn requires_video(self) -> bool {
+        matches!(
+            self,
+            Self::AudioMix | Self::VideoUpscale | Self::FrameCapture
+        )
+    }
 }
 
 impl From<&crate::queue::QueuedOperation> for Operation {

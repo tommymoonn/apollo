@@ -6,6 +6,12 @@ use std::{
 
 use super::{model::MediaFile, probe::MediaProbeError};
 
+/// Extensions Apollo advertises to file pickers. Inspection alone decides whether a file opens.
+pub const VIDEO_EXTENSIONS: [&str; 11] = [
+    "mp4", "mkv", "mov", "avi", "webm", "m4v", "ts", "m2ts", "mts", "flv", "wmv",
+];
+pub const AUDIO_EXTENSIONS: [&str; 8] = ["m4a", "mka", "mp3", "flac", "wav", "opus", "ogg", "aac"];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediaProbeDisposition {
     Published,

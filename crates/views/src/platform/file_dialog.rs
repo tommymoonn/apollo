@@ -18,14 +18,24 @@ use std::{
     thread,
 };
 
-#[cfg(target_os = "windows")]
-const MEDIA_FILTER_NAME: &str = "Video files";
-#[cfg(target_os = "windows")]
-const MEDIA_FILTER_PATTERN: &str = "*.mp4;*.mkv;*.mov;*.avi;*.webm;*.m4v";
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", test))]
 const ALL_FILES_FILTER_NAME: &str = "All files";
-#[cfg(target_os = "windows")]
+#[cfg(any(target_os = "windows", test))]
 const ALL_FILES_FILTER_PATTERN: &str = "*.*";
+
+#[cfg(any(target_os = "windows", test))]
+fn source_filters() -> [(&'static str, String); 3] {
+    use ::media::media::intake::{AUDIO_EXTENSIONS, VIDEO_EXTENSIONS};
+    let pattern = |extensions: &[&str]| format!("*.{}", extensions.join(";*."));
+    [
+        (
+            "Media files",
+            pattern(&[&VIDEO_EXTENSIONS[..], &AUDIO_EXTENSIONS].concat()),
+        ),
+        ("Audio files", pattern(&AUDIO_EXTENSIONS)),
+        (ALL_FILES_FILTER_NAME, ALL_FILES_FILTER_PATTERN.to_owned()),
+    ]
+}
 
 #[cfg(any(target_os = "windows", test))]
 trait OutputFormatExt {
@@ -372,8 +382,8 @@ mod native_windows {
     };
 
     use super::{
-        ALL_FILES_FILTER_NAME, ALL_FILES_FILTER_PATTERN, FileDialogRequest, MEDIA_FILTER_NAME,
-        MEDIA_FILTER_PATTERN, OutputFormatExt, WindowOwner,
+        ALL_FILES_FILTER_NAME, ALL_FILES_FILTER_PATTERN, FileDialogRequest, OutputFormatExt,
+        WindowOwner, source_filters,
     };
     use app_core::app::dialogs::SaveDialogOptions;
 
@@ -443,12 +453,12 @@ mod native_windows {
             dialog.SetOptions(
                 FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST | FOS_ALLOWMULTISELECT,
             )?;
+            let filters = source_filters();
             set_filters(
                 &dialog,
-                &[
-                    (MEDIA_FILTER_NAME, MEDIA_FILTER_PATTERN),
-                    (ALL_FILES_FILTER_NAME, ALL_FILES_FILTER_PATTERN),
-                ],
+                &filters
+                    .each_ref()
+                    .map(|(name, pattern)| (*name, pattern.as_str())),
             )?;
             set_initial_folder_if_available(&dialog, initial_directory);
         }
@@ -717,6 +727,26 @@ mod tests {
         assert_eq!(
             wait_for_completion(&mut owner, &wake).outcome,
             DialogOutcome::Cancelled
+        );
+    }
+
+    #[test]
+    fn source_picker_offers_media_audio_and_all_files() {
+        assert_eq!(
+            super::source_filters(),
+            [
+                (
+                    "Media files",
+                    "*.mp4;*.mkv;*.mov;*.avi;*.webm;*.m4v;*.ts;*.m2ts;*.mts;*.flv;*.wmv;\
+                     *.m4a;*.mka;*.mp3;*.flac;*.wav;*.opus;*.ogg;*.aac"
+                        .to_owned()
+                ),
+                (
+                    "Audio files",
+                    "*.m4a;*.mka;*.mp3;*.flac;*.wav;*.opus;*.ogg;*.aac".to_owned()
+                ),
+                ("All files", "*.*".to_owned()),
+            ]
         );
     }
 

@@ -995,7 +995,7 @@ mod view {
                 .child(components::centered_state(
                     components::StateIcon::Queue,
                     "Queue is empty",
-                    "Add files or drop videos here to get started.",
+                    Some("Drop files to add them.".into()),
                     None,
                     palette,
                 ));

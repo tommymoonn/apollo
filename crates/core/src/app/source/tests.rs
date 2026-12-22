@@ -943,3 +943,81 @@ fn provisional_frame_timestamp_is_validated_against_actual_metadata() {
         previous = Some(session);
     }
 }
+
+#[test]
+fn audio_only_sources_open_in_extract_without_changing_later_defaults() {
+    use crate::{
+        app::{
+            Operation,
+            dialogs::InputDialogOrigin,
+            discovery::{MediaToolsDiscovery, MediaToolsState},
+        },
+        settings::DefaultOperation,
+    };
+    use ::media::media::batch::BatchInspectedMedia;
+
+    let fixture = Fixture::new();
+    let song = |path: &Path| {
+        parse_ffprobe_json(
+            path,
+            br#"{"streams":[{"index":0,"codec_type":"audio","codec_name":"mp3","channels":2}]}"#,
+        )
+        .unwrap()
+    };
+    let open = |app: &mut crate::app::Application, path: &Path| {
+        app.accept_source_paths(
+            InputDialogOrigin::capture(app),
+            vec![path.to_path_buf()],
+            || {},
+        );
+        app.source_workspace_entry_id().unwrap()
+    };
+    let settle = |app: &mut crate::app::Application, id, media: MediaFile| {
+        assert!(app.queue.entries.settle(
+            id,
+            Ok(BatchInspectedMedia {
+                source_identity: SourceIdentity::read(&media.path).unwrap(),
+                media,
+            })
+        ));
+        app.reconcile_source_merges();
+    };
+    for (default, opens_in) in [
+        (Operation::AudioMix, Operation::AudioExtract),
+        (Operation::VideoUpscale, Operation::AudioExtract),
+        (Operation::FrameCapture, Operation::AudioExtract),
+        (Operation::Remux, Operation::Remux),
+        (Operation::AudioExtract, Operation::AudioExtract),
+    ] {
+        let mut app = ready_application(&fixture);
+        app.discovery = MediaToolsDiscovery::with_state(MediaToolsState::Discovering);
+        app.settings.interface.default_operation = DefaultOperation::LastUsed;
+        app.settings.remember_operation(default);
+
+        let first = fixture.file("first.mp3");
+        let id = open(&mut app, &first);
+        let dialog = InputDialogOrigin::capture(&app);
+        settle(&mut app, id, song(&first));
+        assert_eq!(app.active_operation(), Some(opens_in), "{default:?}");
+        assert!(dialog.is_current(&app), "an open file dialog still settles");
+        assert_eq!(app.settings.last_operation(), default);
+
+        // The next file starts from the default, not from the automatic switch.
+        let film = fixture.file("film.mkv");
+        let id = open(&mut app, &film);
+        settle(&mut app, id, media(&film));
+        assert_eq!(app.active_operation(), Some(default));
+        assert_eq!(app.settings.last_operation(), default);
+    }
+
+    // An operation picked for this file, before or after inspection, wins.
+    let mut app = ready_application(&fixture);
+    app.discovery = MediaToolsDiscovery::with_state(MediaToolsState::Discovering);
+    let second = fixture.file("second.mp3");
+    let id = open(&mut app, &second);
+    assert!(app.select_operation(Operation::VideoUpscale));
+    settle(&mut app, id, song(&second));
+    assert_eq!(app.active_operation(), Some(Operation::VideoUpscale));
+    assert!(app.select_operation(Operation::AudioExtract));
+    assert_eq!(app.source_workspace_operation(), Operation::AudioExtract);
+}

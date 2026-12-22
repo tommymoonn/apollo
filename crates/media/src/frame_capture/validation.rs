@@ -25,7 +25,7 @@ pub enum FrameCaptureValidationError {
 impl fmt::Display for FrameCaptureValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MissingVideoStream => formatter.write_str("source has no video stream"),
+            Self::MissingVideoStream => formatter.write_str("No video track."),
             Self::NegativeTimestamp => formatter.write_str("frame timestamp cannot be negative"),
             Self::TimestampAtOrBeyondDuration {
                 timestamp_milliseconds,

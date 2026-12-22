@@ -108,12 +108,19 @@ struct RawStream {
     avg_frame_rate: Option<String>,
     r_frame_rate: Option<String>,
     tags: Option<RawTags>,
+    disposition: Option<RawDisposition>,
     pix_fmt: Option<String>,
     bits_per_raw_sample: Option<String>,
     color_range: Option<String>,
     color_space: Option<String>,
     color_transfer: Option<String>,
     color_primaries: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct RawDisposition {
+    #[serde(default)]
+    attached_pic: u8,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -250,6 +257,9 @@ fn normalize_probe(path: &Path, raw: RawProbe) -> MediaFile {
         });
 
         match kind {
+            // Cover art stays in the inventory for stream copying, but it is not video to
+            // mix over, upscale or capture. Tagged music is still an audio-only source.
+            StreamKind::Video if stream.disposition.unwrap_or_default().attached_pic != 0 => {}
             StreamKind::Video => video_streams.push(VideoStream {
                 stream_index: stream.index,
                 codec,

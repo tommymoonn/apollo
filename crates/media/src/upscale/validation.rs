@@ -43,7 +43,7 @@ impl fmt::Display for UpscaleValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnsupportedVideoFormat { reason } => write!(f, "{reason}"),
-            Self::MissingVideoStream => write!(f, "video upscale requires a video stream"),
+            Self::MissingVideoStream => write!(f, "No video track."),
             Self::MissingSourceDimensions { stream_index } => write!(
                 f,
                 "video stream {stream_index} is missing source dimensions"

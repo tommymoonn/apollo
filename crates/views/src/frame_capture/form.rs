@@ -122,15 +122,6 @@ impl ApolloRoot {
         };
         let editor = self.core.frame_context().map(|(_, editor)| editor);
         let video = media.and_then(|media| media.video_streams.first());
-        if media.is_some() && video.is_none() {
-            return components::centered_state(
-                components::StateIcon::Unavailable,
-                "No video track",
-                "Choose a source with a video track to capture a frame.",
-                None,
-                palette,
-            );
-        }
         let text = draft.timestamp_text().to_owned();
         let duration = media.and_then(|media| media.duration);
         let value = draft

@@ -448,6 +448,45 @@ fn upscale_prefers_subtitle_compatibility_but_admits_an_explicit_override() {
 }
 
 #[test]
+fn audio_only_sources_admit_only_extract_and_remux() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("song.mp3");
+    fs::write(&path, b"source").unwrap();
+    let media = ::media::media::probe::parse_ffprobe_json(
+        &path,
+        br#"{"format":{"duration":"6"},"streams":[
+            {"index":0,"codec_type":"audio","codec_name":"mp3","channels":2,"channel_layout":"stereo"},
+            {"index":1,"codec_type":"video","codec_name":"mjpeg","width":300,"height":300,
+             "disposition":{"attached_pic":1}}]}"#,
+    )
+    .unwrap();
+    for operation in Operation::ALL {
+        let mut queue = QueueWorkflow::default();
+        let id = ready(&mut queue.entries, &media, 1);
+        assert!(queue.entries.select_operation(id, operation));
+        queue
+            .entries
+            .editor_mut(id)
+            .unwrap()
+            .upscale
+            .set_encoder_selection(::media::upscale::model::VideoEncoderSelection::Cpu);
+        queue.entries.settle_readiness_for_test();
+        if matches!(operation, Operation::AudioExtract | Operation::Remux) {
+            assert_eq!(readiness(&queue, id), Some(EntryReadiness::Ready));
+            assert_eq!(queue.admit_pending(CHECKING).unwrap().len(), 1);
+        } else {
+            assert_eq!(
+                readiness(&queue, id),
+                Some(EntryReadiness::NotReady("No video track.".into())),
+                "{operation:?}"
+            );
+            assert!(queue.admit_pending(CHECKING).is_err());
+            assert!(queue.scheduler.jobs().is_empty());
+        }
+    }
+}
+
+#[test]
 fn encoder_readiness_does_not_admit_auto_before_discovery_or_reset_the_draft() {
     use ::media::{media::model::VideoStream, upscale::model::VideoEncoderSelection};
 

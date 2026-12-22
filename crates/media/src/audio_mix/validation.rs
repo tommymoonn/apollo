@@ -45,7 +45,7 @@ impl fmt::Display for AudioMixValidationError {
                 f,
                 "MP4 cannot copy audio stream {index}. Choose MKV to keep original tracks."
             ),
-            Self::MissingVideoStream => write!(f, "Choose a file with video."),
+            Self::MissingVideoStream => write!(f, "No video track."),
             Self::NoAudioStreamsSelected => {
                 write!(f, "Select at least one audio track.")
             }

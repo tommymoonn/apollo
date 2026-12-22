@@ -60,9 +60,14 @@ impl super::Application {
         self.source_entry.and_then(|id| self.queue.entry_editor(id))
     }
 
+    /// The operation the next source inherits, ignoring an automatic switch.
     pub(crate) fn source_workspace_operation(&self) -> super::Operation {
         self.source_workspace_editor()
-            .map(|editor| editor.active_operation)
+            .map(|editor| {
+                editor
+                    .displaced_operation
+                    .unwrap_or(editor.active_operation)
+            })
             .or_else(|| {
                 self.source_entry
                     .and_then(|id| self.queue.entries.operation(id))
@@ -159,6 +164,7 @@ impl super::Application {
 
     /// A provisional alias may resolve to an existing draft. Redirect only
     /// references to the retired entry, retaining the existing editor and route.
+    /// An open workspace also follows the operation its inspection settled on.
     pub(crate) fn reconcile_source_merges(&mut self) -> bool {
         use super::{NavigationState, SettingsOrigin, ShellOrigin};
         let merges = self.queue.entries.take_merges();
@@ -196,7 +202,21 @@ impl super::Application {
                 }),
                 _ => {}
             }
-            self.settings.remember_operation(operation);
+            self.settings
+                .remember_operation(self.source_workspace_operation());
+            changed = true;
+        }
+        if let NavigationState::SourceWorkspace { active_operation } = self.navigation()
+            && let Some(operation) = self
+                .source_entry
+                .and_then(|id| self.queue.entries.operation(id))
+            && operation != active_operation
+        {
+            // The user has not navigated: keep the revision so a file dialog
+            // opened during inspection still settles.
+            self.navigation = NavigationState::SourceWorkspace {
+                active_operation: operation,
+            };
             changed = true;
         }
         changed

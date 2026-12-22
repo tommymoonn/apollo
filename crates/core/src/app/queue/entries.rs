@@ -472,6 +472,7 @@ impl QueueEntries {
     pub(crate) fn select_operation(&mut self, id: QueueEntryId, operation: Operation) -> bool {
         if let Some(editor) = self.editor_mut(id) {
             editor.active_operation = operation;
+            editor.displaced_operation = None;
             return true;
         }
         let Some(entry) = self.entry_mut(id) else {
@@ -598,6 +599,7 @@ impl QueueEntries {
                     .provisional
                     .take()
                     .expect("inspecting entry owns its drafts");
+                let operation_chosen = drafts.operation_changed;
                 let mut editor = OperationEditorState::from_provisional(
                     seed.session_id,
                     Some(identity.clone()),
@@ -606,6 +608,9 @@ impl QueueEntries {
                     seed.defaults,
                     *drafts,
                 );
+                if !operation_chosen {
+                    editor.open_audio_only_in_extract();
+                }
                 entry.identity = Some(identity);
                 entry.probe_identity = probe_identity;
                 if let Some(directory) = &output_directory {
@@ -787,6 +792,7 @@ impl QueueEntries {
             session_id,
             media: editor.media.clone(),
             active_operation: editor.active_operation,
+            displaced_operation: editor.displaced_operation,
             audio_mix: editor.audio_mix.clone(),
             upscale: editor.upscale.clone(),
             remux: editor.remux.clone(),

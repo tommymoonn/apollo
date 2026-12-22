@@ -210,10 +210,13 @@ impl Render for ApolloRoot {
                         Some(error) => components::centered_state(
                             components::StateIcon::Error,
                             "Could not open files",
-                            format!(
-                                "{} {}",
-                                error.message(),
-                                error.guidance().unwrap_or_default()
+                            Some(
+                                format!(
+                                    "{} {}",
+                                    error.message(),
+                                    error.guidance().unwrap_or_default()
+                                )
+                                .into(),
                             ),
                             Some(self.render_open_button(has_source, palette, window, cx)),
                             palette,
@@ -337,7 +340,7 @@ impl Render for ApolloRoot {
                         components::centered_state(
                             components::StateIcon::Error,
                             "Could not inspect file",
-                            error,
+                            Some(error.to_owned().into()),
                             self.core
                                 .source_workspace_can_retry_inspection()
                                 .then(|| self.inspection_retry_button(window, cx, palette)),
@@ -351,7 +354,9 @@ impl Render for ApolloRoot {
                         components::centered_state(
                             components::StateIcon::Error,
                             "Source unavailable",
-                            "Return to file selection or the queue and choose a source.",
+                            Some(
+                                "Return to file selection or the queue and choose a source.".into(),
+                            ),
                             None,
                             palette,
                         ),

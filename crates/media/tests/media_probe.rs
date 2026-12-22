@@ -127,6 +127,21 @@ fn bit_depth_derivation_handles_packed_planar_and_unknown_formats_conservatively
 }
 
 #[test]
+fn cover_art_stays_in_the_inventory_without_counting_as_video() {
+    let media = parse_ffprobe_json(
+        Path::new("song.mp3"),
+        br#"{"streams":[
+            {"index":0,"codec_type":"audio","codec_name":"mp3","disposition":{"attached_pic":0}},
+            {"index":1,"codec_type":"video","codec_name":"mjpeg","width":300,"height":300,
+             "disposition":{"attached_pic":1}}]}"#,
+    )
+    .unwrap();
+    assert!(media.video_streams.is_empty());
+    assert_eq!(media.audio_streams.len(), 1);
+    assert_eq!(media.streams[1].kind, StreamKind::Video);
+}
+
+#[test]
 fn one_audio_stream_is_normalized_with_actual_stream_index() {
     let media = parse_fixture("one_audio");
 

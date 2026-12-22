@@ -52,6 +52,9 @@ pub struct OperationEditorState {
     pub session_id: u64,
     pub media: MediaFile,
     pub active_operation: Operation,
+    /// The operation an audio-only source could not open in. New sources and the
+    /// last-used preference follow it instead of the automatic Audio Extract.
+    pub(crate) displaced_operation: Option<Operation>,
     pub audio_mix: AudioMixDraft,
     pub upscale: UpscaleDraft,
     pub remux: RemuxDraft,
@@ -132,6 +135,7 @@ impl OperationEditorState {
         Self {
             session_id,
             active_operation,
+            displaced_operation: None,
             audio_mix: drafts.audio_mix,
             upscale: drafts.upscale,
             remux: drafts.remux,
@@ -144,6 +148,18 @@ impl OperationEditorState {
             media,
             error: None,
             error_details_open: false,
+        }
+    }
+
+    /// Open an audio-only source where it can run. Only for an operation that
+    /// came from a default, never one chosen for this source.
+    pub(crate) fn open_audio_only_in_extract(&mut self) {
+        if self.active_operation.requires_video()
+            && self.media.video_streams.is_empty()
+            && !self.media.audio_streams.is_empty()
+        {
+            self.displaced_operation = Some(self.active_operation);
+            self.active_operation = Operation::AudioExtract;
         }
     }
 

@@ -246,10 +246,13 @@ impl ApolloRoot {
         components::centered_state(
             components::StateIcon::Error,
             "Media tools unavailable",
-            format!(
-                "{} {}",
-                error.message(),
-                error.guidance().unwrap_or_default()
+            Some(
+                format!(
+                    "{} {}",
+                    error.message(),
+                    error.guidance().unwrap_or_default()
+                )
+                .into(),
             ),
             Some(
                 div()
@@ -281,10 +284,13 @@ impl ApolloRoot {
                 components::centered_state(
                     components::StateIcon::Error,
                     "Media tools unavailable",
-                    format!(
-                        "{} {}",
-                        error.message(),
-                        error.guidance().unwrap_or_default()
+                    Some(
+                        format!(
+                            "{} {}",
+                            error.message(),
+                            error.guidance().unwrap_or_default()
+                        )
+                        .into(),
                     ),
                     Some(self.discovery_retry_button(window, cx, palette)),
                     palette,
@@ -392,7 +398,7 @@ impl ApolloRoot {
                 components::centered_state(
                     components::StateIcon::Error,
                     title,
-                    message,
+                    Some(message.into()),
                     Some(action),
                     palette,
                 )

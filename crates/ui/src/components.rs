@@ -891,10 +891,11 @@ pub enum StateIcon {
     Error,
 }
 
+/// Pass a message only when it adds a cause or a next step the title does not already give.
 pub fn centered_state(
     icon: StateIcon,
     title: impl Into<SharedString>,
-    message: impl Into<SharedString>,
+    message: Option<SharedString>,
     action: Option<Stateful<Div>>,
     palette: Palette,
 ) -> Div {
@@ -930,7 +931,7 @@ pub fn centered_state(
                             .text_center()
                             .text_color(rgba(palette.foreground)),
                     )
-                    .child(inline_message(message, palette).text_center()),
+                    .children(message.map(|text| inline_message(text, palette).text_center())),
             )
             .children(action.map(|action| div().mt(ui_px(M.tight)).child(action))),
     )

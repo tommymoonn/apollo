@@ -30,7 +30,7 @@ pub fn landing(open: Stateful<Div>, palette: Palette, click: Option<components::
                     .child(
                         TextRole::Secondary
                             .apply(div())
-                            .child("or drop videos anywhere"),
+                            .child("or drop files anywhere"),
                     ),
             ),
     )

@@ -65,7 +65,12 @@ impl StreamInfo {
                     .iter()
                     .find(|video| video.stream_index == stream.stream_index);
                 parts.extend(video.into_iter().flat_map(video_details));
-                "Video"
+                // The probe lists attached pictures only in the stream inventory.
+                if video.is_some() {
+                    "Video"
+                } else {
+                    "Cover art"
+                }
             }
             StreamKind::Audio => {
                 let audio = media
@@ -258,7 +263,7 @@ mod tests {
                  "avg_frame_rate":"30/1","color_space":"bt709","color_primaries":"bt709",
                  "color_transfer":"bt709","color_range":"pc"},
                 {"index":1,"codec_type":"video","codec_name":"png","avg_frame_rate":"0/0",
-                 "r_frame_rate":"90000/1"}
+                 "r_frame_rate":"90000/1","disposition":{"attached_pic":1}}
             ]}"#,
         );
         assert_eq!(info.file[0].1, "MP4");
@@ -266,7 +271,7 @@ mod tests {
             info.streams[0].summary,
             "H264 · 1920×1080 · 30 fps · bt709 · full range"
         );
-        assert_eq!(info.streams[1].summary, "PNG");
+        assert_eq!(info.streams[1].description(), "Stream 1 (Cover art): PNG");
     }
 
     #[test]
