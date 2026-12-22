@@ -516,6 +516,7 @@ mod tests {
                         &tools,
                         &media,
                         &UpscaleRequest {
+                            container: MediaContainer::Mp4,
                             input: input.clone(),
                             output: case.join("upscale.mp4"),
                             target: UpscaleTarget::Custom {

@@ -148,6 +148,8 @@ Close an empty queue and a queue with terminal-only history without a queue conf
 
 Exercise repeated queued destinations and existing files: verify numbered publication, the actual completed filename and unchanged original bytes. Also check invalid requests, changed or missing sources, and short and long diagnostics. For operation errors keep concise corrective guidance visible without opening Details. Queue failures use the inline Details action to expand the full reason; raw diagnostics use only the required height up to the shared maximum.
 
+Switch Upscale between MP4 and MKV with a custom filename and verify the Browse filter, extension and restored waiting draft. Check that SRT selects MKV and MOV Text selects MP4. Override the selection before and after inspection. Check the menu and selected format hints for omitted subtitles, attachments and AAC conversion. Confirm Start stays enabled without a persistent message. Probe both outputs for all audio tracks, subtitle order and languages, chapters, title and MKV attachments.
+
 For Upscale changes, exercise preset and custom sizing, CPU and both NVENC codecs where available, Auto fallback, explicit unavailable NVENC and supported or unsupported pixel formats. Check output dimensions and color metadata with FFprobe. Inspect representative output for visual regressions; metadata alone does not establish visual fidelity or full HDR preservation.
 
 ## Windows artifact acceptance

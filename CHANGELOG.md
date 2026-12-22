@@ -4,6 +4,7 @@
 
 ### Added
 
+- Upscale now offers MKV alongside MP4, with a default in Settings > Operations. Upscale prefers the format that keeps all subtitles and respects manual choices. Format tooltips explain AAC conversion and omitted subtitles or attachments. Both formats copy chapters and supported metadata.
 - Audio Mix can keep every original audio track alongside the default mix. Enable Keep original tracks per file or in Settings > Operations.
 
 ### Fixed

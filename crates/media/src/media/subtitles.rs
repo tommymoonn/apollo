@@ -12,29 +12,42 @@ impl MediaFile {
             .filter(|s| s.kind == StreamKind::Subtitle)
     }
 
-    pub(crate) fn first_incompatible_subtitle(
-        &self,
-        container: MediaContainer,
-    ) -> Option<&MediaStream> {
+    pub fn first_incompatible_subtitle(&self, container: MediaContainer) -> Option<&MediaStream> {
         self.subtitles()
             .find(|stream| !container.is_stream_copy_compatible(stream))
     }
 
     pub(crate) fn append_subtitle_copy(&self, args: &mut Vec<OsString>, container: MediaContainer) {
-        // MKV starts with all source streams mapped. MP4 starts with none of the subtitles.
+        // Audio Mix starts MKV with all streams mapped, so only remove incompatible ones.
+        if container == MediaContainer::Matroska {
+            for stream in self
+                .subtitles()
+                .filter(|s| !container.is_stream_copy_compatible(s))
+            {
+                args.extend([
+                    OsString::from("-map"),
+                    format!("-0:{}", stream.stream_index).into(),
+                ]);
+            }
+        } else {
+            self.map_compatible_subtitles(args, container);
+        }
+    }
+
+    pub(crate) fn map_compatible_subtitles(
+        &self,
+        args: &mut Vec<OsString>,
+        container: MediaContainer,
+    ) {
         let mut copied = false;
-        for stream in self.subtitles() {
-            let prefix = match (container, container.is_stream_copy_compatible(stream)) {
-                (MediaContainer::Mp4, true) => {
-                    copied = true;
-                    "0"
-                }
-                (MediaContainer::Matroska, false) => "-0",
-                _ => continue,
-            };
+        for stream in self
+            .subtitles()
+            .filter(|s| container.is_stream_copy_compatible(s))
+        {
+            copied = true;
             args.extend([
                 OsString::from("-map"),
-                format!("{prefix}:{}", stream.stream_index).into(),
+                format!("0:{}", stream.stream_index).into(),
             ]);
         }
         if copied {

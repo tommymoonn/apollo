@@ -572,7 +572,7 @@ fn provisional_operation_edits_survive_metadata_and_preserve_readiness() {
     assert_eq!(draft.codec(), VideoCodec::H265);
     assert_eq!(draft.encoder_selection(), VideoEncoderSelection::Cpu);
     assert_eq!(draft.cpu_quality(VideoCodec::H265), quality);
-    assert_eq!(draft.output_path(), upscale_output);
+    assert_eq!(draft.output_path(), upscale_output.with_extension("mkv"));
     assert!(draft.output_dimensions(metadata.unwrap()).is_some());
     assert!(app.queue.scheduler().jobs().is_empty());
 }

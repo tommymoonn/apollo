@@ -64,9 +64,8 @@ impl ApolloRoot {
         let labels: &'static [&'static str] = match operation {
             Operation::AudioExtract => &crate::audio_extract::FORMAT_OPTIONS,
             Operation::FrameCapture => &crate::frame_capture::FORMAT_OPTIONS,
-            Operation::Remux => &crate::remux::FORMAT_OPTIONS,
+            Operation::Remux | Operation::VideoUpscale => &crate::remux::FORMAT_OPTIONS,
             Operation::AudioMix => &crate::audio_mix::FORMAT_OPTIONS,
-            Operation::VideoUpscale => return None,
         };
         if self
             .operation_ui
@@ -97,7 +96,16 @@ impl ApolloRoot {
                         Operation::FrameCapture => {
                             crate::frame_capture::select_format(&mut root.core, session, change.0)
                         }
-                        Operation::VideoUpscale => false,
+                        Operation::VideoUpscale => {
+                            let Some(&container) = crate::remux::FORMATS.get(change.0) else {
+                                return;
+                            };
+                            let Some((_, draft)) = root.core.upscale_draft_mut(session) else {
+                                return;
+                            };
+                            draft.set_container(container);
+                            true
+                        }
                     };
                     if selected {
                         cx.notify();
@@ -121,6 +129,13 @@ impl ApolloRoot {
                     let hint = source
                         .filter(|media| !container.preserves_subtitles(media))
                         .map(|_| "Unsupported subtitles will be left out of the output.");
+                    format.set_option_hint(index, hint, cx);
+                }
+            } else if operation == Operation::VideoUpscale {
+                let source = self.core.upscale_context().and_then(|(_, media, _)| media);
+                for (index, container) in crate::remux::FORMATS.into_iter().enumerate() {
+                    let hint =
+                        source.and_then(|media| crate::upscale::format_hint(container, media));
                     format.set_option_hint(index, hint, cx);
                 }
             }
@@ -203,9 +218,8 @@ impl ApolloRoot {
         let extensions: &[&str] = match operation {
             Operation::AudioExtract => &extract_extensions,
             Operation::AudioMix => &mix_extensions,
-            Operation::Remux => &remux_extensions,
+            Operation::Remux | Operation::VideoUpscale => &remux_extensions,
             Operation::FrameCapture => &["png", "jpg"],
-            Operation::VideoUpscale => &["mp4"],
         };
         let extension = extensions[format_index];
         let enabled = self.operation_editing_enabled();

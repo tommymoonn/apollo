@@ -243,7 +243,10 @@ impl OutputDraft<'_> {
             Self::Upscale(draft) => (
                 DialogTarget::UpscaleOutput { session_id },
                 draft.output_path(),
-                OutputFormat::Mp4,
+                match draft.container() {
+                    MediaContainer::Mp4 => OutputFormat::Mp4,
+                    MediaContainer::Matroska => OutputFormat::Mkv,
+                },
             ),
             Self::Remux(draft) => (
                 DialogTarget::RemuxOutput { session_id },

@@ -82,6 +82,7 @@ pub(crate) fn upscale(
     let mut encoder_settings = UpscaleEncoderSettings::default();
     encoder_settings.set_selection(selection);
     QueuedOperation::Upscale(UpscaleRequest {
+        container: MediaContainer::Mp4,
         input: media.path.clone(),
         output,
         target: UpscaleTarget::Custom {

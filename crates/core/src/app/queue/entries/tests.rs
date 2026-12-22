@@ -404,6 +404,47 @@ fn scheduler_history_keeps_the_entry_id_and_read_only_source_editor() {
 }
 
 #[test]
+fn upscale_prefers_subtitle_compatibility_but_admits_an_explicit_override() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut media = source(directory.path(), "recording.mkv");
+    media.video_streams = crate::test_fixtures::upscale::media(Some(320), Some(180)).video_streams;
+    media.streams.push(MediaStream {
+        stream_index: 1,
+        kind: StreamKind::Subtitle,
+        codec: Some("subrip".into()),
+    });
+    let mut queue = QueueWorkflow::default();
+    let mut defaults = OperationDefaults::default();
+    defaults
+        .upscale
+        .encoder_settings
+        .set_selection(::media::upscale::model::VideoEncoderSelection::Cpu);
+    let id = queue
+        .entries
+        .import(
+            media.path.clone(),
+            EntrySeed {
+                session_id: 1,
+                operation: Operation::VideoUpscale,
+                defaults,
+                output_directory: None,
+            },
+        )
+        .unwrap();
+    assert!(queue.entries.settle(id, Ok(inspected(&media))));
+    queue.entries.settle_readiness_for_test();
+    assert_eq!(readiness(&queue, id), Some(EntryReadiness::Ready));
+    let draft = &mut queue.entries.editor_mut(id).unwrap().upscale;
+    assert_eq!(draft.container(), MediaContainer::Matroska);
+    draft.set_container(MediaContainer::Mp4);
+    queue.entries.settle_readiness_for_test();
+    queue.admit_pending(CHECKING).unwrap();
+    assert!(
+        matches!(queue.scheduler.jobs()[0].operation(), QueuedOperation::Upscale(request) if request.container == MediaContainer::Mp4)
+    );
+}
+
+#[test]
 fn encoder_readiness_does_not_admit_auto_before_discovery_or_reset_the_draft() {
     use ::media::{media::model::VideoStream, upscale::model::VideoEncoderSelection};
 

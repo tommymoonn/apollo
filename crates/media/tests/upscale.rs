@@ -8,7 +8,8 @@ use std::{
 
 use ::media::{
     media::{
-        model::{AudioStream, MediaFile, VideoStream},
+        container::MediaContainer,
+        model::{AudioStream, MediaFile, MediaStream, StreamKind, VideoStream},
         output::MediaOutputError,
         tools::VideoEncoderCapability,
     },
@@ -605,6 +606,65 @@ fn primary_video_and_optional_audio_are_mapped_explicitly() {
 }
 
 #[test]
+fn upscale_copies_subtitles_in_probe_order_and_only_maps_attachments_in_mkv() {
+    let temp = TestDirectory::new();
+    let mut request = request(&temp, UpscaleTarget::Uhd4k);
+    let mut source = media_with_audio_codecs(
+        request.input.clone(),
+        Some(320),
+        Some(180),
+        &[Some("aac"), Some("opus")],
+    );
+    for (container, subtitle, other) in [
+        (MediaContainer::Mp4, "mov_text", MediaContainer::Matroska),
+        (MediaContainer::Matroska, "subrip", MediaContainer::Mp4),
+    ] {
+        source.streams = [
+            (4, StreamKind::Subtitle, subtitle),
+            (5, StreamKind::Video, "mjpeg"),
+            (6, StreamKind::Attachment, "ttf"),
+            (8, StreamKind::Subtitle, subtitle),
+        ]
+        .into_iter()
+        .map(|(stream_index, kind, codec)| MediaStream {
+            stream_index,
+            kind,
+            codec: Some(codec.into()),
+        })
+        .collect();
+        request.container = other;
+        request.output.set_extension(other.extension());
+        validate_upscale_request(&request, &source).unwrap();
+        let dimensions = OutputDimensions {
+            width: 3840,
+            height: 2160,
+        };
+        let override_args = invocation_args(&request, &source, dimensions);
+        assert!(option_values(&override_args, "-c:s").is_empty());
+        assert!(
+            !option_values(&override_args, "-map")
+                .iter()
+                .any(|map| matches!(*map, "0:4" | "0:8"))
+        );
+        request.container = container;
+        request.output.set_extension(container.extension());
+        validate_upscale_request(&request, &source).unwrap();
+        let args = invocation_args(&request, &source, dimensions);
+        let mut maps = vec!["0:0", "0:a?", "0:4", "0:8"];
+        if container == MediaContainer::Matroska {
+            maps.push("0:t?");
+            assert_eq!(option_values(&args, "-c:t"), ["copy"]);
+        }
+        assert_eq!(option_values(&args, "-map"), maps);
+        assert_eq!(option_values(&args, "-c:s"), ["copy"]);
+        assert_eq!(option_values(&args, "-c:a"), ["copy"]);
+        assert_eq!(option_values(&args, "-map_metadata"), ["0"]);
+        assert_eq!(option_values(&args, "-map_chapters"), ["0"]);
+        assert_eq!(option_values(&args, "-f"), [container.ffmpeg_muxer_name()]);
+    }
+}
+
+#[test]
 fn mp4_compatible_audio_codecs_are_stream_copied() {
     let temp = TestDirectory::new();
     let request = request(&temp, UpscaleTarget::Uhd4k);
@@ -733,6 +793,7 @@ fn invocation_requests_machine_readable_progress_on_stdout() {
 fn unusual_input_and_output_paths_remain_single_arguments() {
     let temp = TestDirectory::new();
     let request = UpscaleRequest {
+        container: MediaContainer::Mp4,
         input: temp.path().join("source [$weird]; name 'one'.mkv"),
         output: temp.path().join("output [$weird]; name 'two'.mp4"),
         target: UpscaleTarget::Uhd4k,
@@ -1344,6 +1405,7 @@ fn option_values<'a>(args: &'a [String], option: &str) -> Vec<&'a str> {
 
 fn request(temp: &TestDirectory, target: UpscaleTarget) -> UpscaleRequest {
     UpscaleRequest {
+        container: MediaContainer::Mp4,
         input: temp.path().join("input.mp4"),
         output: temp.path().join("upscaled.mp4"),
         target,

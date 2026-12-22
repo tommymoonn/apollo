@@ -662,6 +662,17 @@ impl ApolloRoot {
             (palette, window),
             cx,
         );
+        let container = self.operation_default_choices(
+            "default-upscale-container",
+            crate::remux::FORMATS
+                .map(|container| (container, crate::remux::container_label(container))),
+            prefs.container,
+            |root, container, cx| {
+                root.change_upscale_defaults(|prefs| prefs.container = container, cx)
+            },
+            (palette, window),
+            cx,
+        );
         let codecs = self.operation_default_choices(
             "default-upscale-codec",
             [VideoCodec::H264, VideoCodec::H265].map(|codec| (codec, codec_label(codec))),
@@ -716,6 +727,7 @@ impl ApolloRoot {
             .min_w_0()
             .gap(ui_px(M.related))
             .child(components::heading("Upscale"))
+            .child(preference_row("Output container", None, container, palette))
             .child(preference_row(
                 "Target resolution",
                 Some("Sets the maximum dimensions while preserving aspect ratio."),

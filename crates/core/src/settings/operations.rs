@@ -159,6 +159,7 @@ mod upscale {
         let (width, height) = prefs.target.boundary();
         let enc = prefs.encoder_settings;
         json!({
+            "container": prefs.container.extension(),
             "target": match prefs.target { UpscaleTarget::Qhd1440 => "1440p", UpscaleTarget::Uhd4k => "4k", UpscaleTarget::Uhd8k => "8k", UpscaleTarget::Custom { .. } => "custom" },
             "max_width": width,
             "max_height": height,
@@ -178,6 +179,9 @@ mod upscale {
         let mut prefs = UpscaleDefaults::default();
         let text = |key: &str| value.get(key).and_then(Value::as_str);
         let integer = |key: &str| value.get(key).and_then(Value::as_u64);
+        if text("container") == Some("mkv") {
+            prefs.container = MediaContainer::Matroska;
+        }
         prefs.target = match text("target") {
             Some("1440p") => UpscaleTarget::Qhd1440,
             Some("8k") => UpscaleTarget::Uhd8k,
@@ -362,6 +366,7 @@ mod tests {
     fn upscale_defaults_recover_invalid_fields_and_reset_independently() {
         let mut settings: AppSettings = serde_json::from_str(r#"{"operations":{"audio_mix":{"track_policy":"first"},"upscale":{"target":"custom","max_width":3001,"max_height":2000,"codec":"h265","encoder":"nvenc","h264_crf":12,"h265_crf":52,"h264_cq":0,"h265_cq":31}}}"#).unwrap();
         let prefs = settings.operations.upscale;
+        assert_eq!(prefs.container, MediaContainer::Mp4);
         assert_eq!(prefs.target, UpscaleTarget::Uhd4k);
         assert_eq!(prefs.codec, VideoCodec::H265);
         assert_eq!(
@@ -387,6 +392,7 @@ mod tests {
                 .value(),
             31
         );
+        settings.operations.upscale.container = MediaContainer::Matroska;
         settings.operations.upscale.target = UpscaleTarget::Custom {
             max_width: 3000,
             max_height: 2000,

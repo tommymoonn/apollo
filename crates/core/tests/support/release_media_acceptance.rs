@@ -440,6 +440,7 @@ fn upscale(
         let mut settings = UpscaleEncoderSettings::default();
         settings.set_selection(selection);
         let request = UpscaleRequest {
+            container: MediaContainer::Mp4,
             input: media.path.clone(),
             output: directory.join(format!("upscale-{selection:?}-{name}.mp4")),
             target: UpscaleTarget::Custom {

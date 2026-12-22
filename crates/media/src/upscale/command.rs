@@ -43,7 +43,7 @@ impl std::error::Error for UpscaleCommandError {}
 ///
 /// Output sizing remains owned by `sizing.rs`; this builder only consumes the
 /// precomputed dimensions and probe metadata needed for stream mapping and the
-/// fixed MP4 audio compatibility policy.
+/// audio policy for the selected container.
 pub fn build_upscale_invocation(
     request: &UpscaleRequest,
     media: &MediaFile,
@@ -141,7 +141,17 @@ pub(crate) fn build_upscale_invocation_to(
         ]),
     }
 
-    if let Some(audio_codec) = mp4_audio_codec(media) {
+    media.map_compatible_subtitles(&mut args, request.container);
+    if request.container == MediaContainer::Matroska {
+        args.extend(["-map", "0:t?", "-c:t", "copy"].map(OsString::from));
+    }
+    args.extend(["-map_metadata", "0", "-map_chapters", "0"].map(OsString::from));
+    if !media.audio_streams.is_empty() {
+        let audio_codec = if reencodes_audio(request.container, media) {
+            "aac"
+        } else {
+            "copy"
+        };
         args.extend([OsString::from("-c:a"), OsString::from(audio_codec)]);
     }
 
@@ -150,24 +160,16 @@ pub(crate) fn build_upscale_invocation_to(
         OsString::from("pipe:1"),
         OsString::from("-nostats"),
         OsString::from("-f"),
-        OsString::from("mp4"),
+        OsString::from(request.container.ffmpeg_muxer_name()),
         output.as_os_str().to_os_string(),
     ]);
 
     FfmpegInvocation { args }
 }
 
-fn mp4_audio_codec(media: &MediaFile) -> Option<&'static str> {
-    if media.audio_streams.is_empty() {
-        return None;
-    }
-
-    if media.audio_streams.iter().all(|stream| {
-        MediaContainer::Mp4
-            .is_stream_copy_codec_compatible(StreamKind::Audio, stream.codec.as_deref())
-    }) {
-        Some("copy")
-    } else {
-        Some("aac")
-    }
+pub fn reencodes_audio(container: MediaContainer, media: &MediaFile) -> bool {
+    container == MediaContainer::Mp4
+        && media.audio_streams.iter().any(|stream| {
+            !container.is_stream_copy_codec_compatible(StreamKind::Audio, stream.codec.as_deref())
+        })
 }

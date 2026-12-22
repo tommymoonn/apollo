@@ -213,7 +213,7 @@ Use separate Codec, Encoder and Quality rows with left-aligned labels and right-
 
 ### Upscale output (U04.4)
 
-Use the shared filename and Browse row without a format dropdown for the single MP4 format. Use the common operation action bar and stopped-only queue editor. Invalid sizing, quality or filename input disables submission without discarding the draft; use inline admission feedback for rejected requests.
+Use the shared MP4/MKV dropdown beside the filename and Browse controls. Seed the container from Settings > Operations (factory default MP4). Switching formats preserves the filename stem. Use the same subtitle preference and manual format overrides as Audio Mix. Describe AAC conversion, omitted subtitles and excluded attachments in the format option and selected format tooltips and accessible descriptions. Keep Start available for these choices. Use the common operation action bar and stopped-only queue editor. Invalid sizing, quality or filename input disables submission without discarding the draft; use inline admission feedback for rejected requests.
 
 ### Frame Capture position (U05.1)
 

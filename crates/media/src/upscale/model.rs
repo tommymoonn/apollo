@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use crate::media::container::MediaContainer;
 use crate::media::tools::{VideoEncoderCapabilities, VideoEncoderCapability};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -159,6 +160,7 @@ impl UpscaleEncoderSettings {
 /// Source-independent defaults for new Upscale drafts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UpscaleDefaults {
+    pub container: MediaContainer,
     pub target: UpscaleTarget,
     pub codec: VideoCodec,
     pub encoder_settings: UpscaleEncoderSettings,
@@ -167,6 +169,7 @@ pub struct UpscaleDefaults {
 impl Default for UpscaleDefaults {
     fn default() -> Self {
         Self {
+            container: MediaContainer::Mp4,
             target: UpscaleTarget::Uhd4k,
             codec: VideoCodec::H264,
             encoder_settings: UpscaleEncoderSettings::default(),
@@ -189,6 +192,7 @@ pub struct NvencUnavailableError {
 pub struct UpscaleRequest {
     pub input: PathBuf,
     pub output: PathBuf,
+    pub container: MediaContainer,
     pub target: UpscaleTarget,
     pub codec: VideoCodec,
     pub encoder_settings: UpscaleEncoderSettings,

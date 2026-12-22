@@ -32,6 +32,29 @@ fn assert_request(
 }
 
 #[test]
+fn upscale_save_and_restored_draft_keep_the_manual_stem() {
+    let source = media();
+    let mut draft = UpscaleDraft::new(&source);
+    draft.set_container(MediaContainer::Mp4);
+    draft.set_output_filename_stem("edited.name".into());
+    let target = DialogTarget::UpscaleOutput { session_id: 7 };
+    assert_request(
+        OutputDraft::Upscale(&draft),
+        target,
+        OutputFormat::Mp4,
+        "edited.name.mp4",
+    );
+    draft.set_container(MediaContainer::Matroska);
+    let restored = UpscaleDraft::from_request(&source, &draft.request(&source));
+    assert_request(
+        OutputDraft::Upscale(&restored),
+        target,
+        OutputFormat::Mkv,
+        "edited.name.mkv",
+    );
+}
+
+#[test]
 fn audio_mix_and_remux_save_requests_follow_container() {
     let media = media();
     let mix = AudioMixDraft::new(&media);
@@ -124,6 +147,7 @@ fn extraction_and_capture_save_requests_follow_format() {
 #[test]
 fn upscale_save_request_preserves_custom_directory_and_authoritative_extension() {
     let mut draft = UpscaleDraft::new(&media());
+    draft.set_container(MediaContainer::Mp4);
     draft.set_custom_output_path(PathBuf::from("chosen/output.mkv"));
     let FileDialogRequest::SaveOutput { target, options } = OutputDraft::Upscale(&draft).request(7)
     else {

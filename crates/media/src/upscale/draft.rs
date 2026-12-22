@@ -10,6 +10,7 @@ use super::{
     validation::{UpscaleValidationError, validate_upscale_request},
 };
 use crate::media::{
+    container::MediaContainer,
     model::MediaFile,
     output_name::OutputNameState,
     tools::{VideoEncoderCapabilities, VideoEncoderCapability},
@@ -22,6 +23,8 @@ use std::{
 /// Editable upscale settings; sizing and execution remain in their domain owners.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpscaleDraft {
+    container: MediaContainer,
+    container_chosen: bool,
     target: UpscaleTarget,
     custom_boundary: Option<(u32, u32)>,
     codec: VideoCodec,
@@ -46,6 +49,8 @@ impl UpscaleDraft {
         Self {
             target,
             custom_boundary: target.is_custom().then(|| target.boundary()),
+            container: defaults.container,
+            container_chosen: false,
             codec: defaults.codec,
             encoder_settings: defaults.encoder_settings,
             output_name: OutputNameState::new(
@@ -63,6 +68,15 @@ impl UpscaleDraft {
     }
 
     pub fn resolve_metadata(&mut self, media: &MediaFile) {
+        if !self.container_chosen && media.first_incompatible_subtitle(self.container).is_some() {
+            let other = match self.container {
+                MediaContainer::Mp4 => MediaContainer::Matroska,
+                MediaContainer::Matroska => MediaContainer::Mp4,
+            };
+            if media.first_incompatible_subtitle(other).is_none() {
+                self.container = other;
+            }
+        }
         self.refresh_generated_output_stem(media);
     }
 
@@ -88,6 +102,8 @@ impl UpscaleDraft {
         let mut state = Self {
             target: request.target,
             custom_boundary,
+            container: request.container,
+            container_chosen: true,
             codec: request.codec,
             encoder_settings: request.encoder_settings,
             output_name: OutputNameState::new(
@@ -139,8 +155,17 @@ impl UpscaleDraft {
         self.encoder_settings.set_nvenc_quality(codec, quality);
     }
 
+    pub fn container(&self) -> MediaContainer {
+        self.container
+    }
+
+    pub fn set_container(&mut self, container: MediaContainer) {
+        self.container_chosen = true;
+        self.container = container;
+    }
+
     pub fn output_path(&self) -> PathBuf {
-        self.output_name.path("mp4")
+        self.output_name.path(self.container.extension())
     }
 
     pub fn output_directory(&self) -> &std::path::Path {
@@ -347,6 +372,7 @@ impl UpscaleDraft {
             input: media.path.clone(),
             output: self.output_path(),
             target: self.target,
+            container: self.container,
             codec: self.codec,
             encoder_settings: self.encoder_settings,
             nvenc_capability,
@@ -461,6 +487,33 @@ mod tests {
         );
         assert_eq!(state.nvenc_quality(VideoCodec::H264), NvencQuality::DEFAULT);
         assert_eq!(state.nvenc_quality(VideoCodec::H265), NvencQuality::DEFAULT);
+    }
+
+    #[test]
+    fn subtitle_selection_respects_provisional_edits_and_restored_requests() {
+        use crate::media::model::{MediaStream, StreamKind};
+        let mut source = media(Some(320), Some(180));
+        source.streams.push(MediaStream {
+            stream_index: 1,
+            kind: StreamKind::Subtitle,
+            codec: Some("mov_text".into()),
+        });
+        let defaults = UpscaleDefaults {
+            container: MediaContainer::Matroska,
+            ..Default::default()
+        };
+        assert_eq!(
+            UpscaleDraft::seeded(&source, defaults).container(),
+            MediaContainer::Mp4
+        );
+
+        let mut draft = UpscaleDraft::provisional(&source.path, defaults);
+        draft.set_container(MediaContainer::Matroska);
+        draft.resolve_metadata(&source);
+        assert_eq!(draft.container(), MediaContainer::Matroska);
+        let mut restored = UpscaleDraft::from_request(&source, &draft.request(&source));
+        restored.resolve_metadata(&source);
+        assert_eq!(restored.container(), MediaContainer::Matroska);
     }
 
     #[test]

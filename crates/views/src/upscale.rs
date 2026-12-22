@@ -216,6 +216,39 @@ pub(super) fn step_even_dimension(value: u32, increase: bool) -> Option<u32> {
     (next > 0 && next.is_multiple_of(2)).then_some(next)
 }
 
+#[cfg(any(windows, test))]
+pub(super) fn format_hint(
+    container: ::media::media::container::MediaContainer,
+    media: &MediaFile,
+) -> Option<&'static str> {
+    use ::media::media::{container::MediaContainer, model::StreamKind};
+    let aac = ::media::upscale::command::reencodes_audio(container, media);
+    let subtitles = media.first_incompatible_subtitle(container).is_some();
+    let attachments = container == MediaContainer::Mp4
+        && media
+            .streams
+            .iter()
+            .any(|s| s.kind == StreamKind::Attachment);
+    Some(match (aac, subtitles, attachments) {
+        (false, false, false) => return None,
+        (false, true, false) => "Unsupported subtitles will be left out of the output.",
+        (false, false, true) => "Attachments will be left out of the output.",
+        (false, true, true) => {
+            "Unsupported subtitles and attachments will be left out of the output."
+        }
+        (true, false, false) => "Audio tracks will be converted to AAC.",
+        (true, true, false) => {
+            "Audio tracks will be converted to AAC. Unsupported subtitles will be left out of the output."
+        }
+        (true, false, true) => {
+            "Audio tracks will be converted to AAC. Attachments will be left out of the output."
+        }
+        (true, true, true) => {
+            "Audio tracks will be converted to AAC. Unsupported subtitles and attachments will be left out of the output."
+        }
+    })
+}
+
 /// Project Upscale output validation into the shared filename and Browse row.
 #[cfg(windows)]
 pub(super) fn output_snapshot(
@@ -236,7 +269,7 @@ pub(super) fn output_snapshot(
             .map(|error| error.to_string());
         (
             session,
-            0,
+            crate::remux::format_index(draft.container()),
             draft.output_directory().to_path_buf(),
             draft.output_filename_stem().to_string_lossy().into_owned(),
             draft.output_filename_stem().to_str().is_some(),
@@ -480,6 +513,37 @@ mod tests {
         assert!(!state.can_upscale(&source));
         state.set_codec(VideoCodec::H265);
         assert!(state.can_upscale(&source));
+    }
+
+    #[test]
+    fn format_hints_describe_only_the_selected_containers_tradeoffs() {
+        use super::format_hint;
+        use ::media::media::{
+            container::MediaContainer::{Matroska, Mp4},
+            model::{MediaStream, StreamKind},
+        };
+        let mut source = crate::test_fixtures::audio_mix::media();
+        assert_eq!(format_hint(Mp4, &source), None);
+        source.audio_streams[1].codec = Some("pcm_f32le".into());
+        assert_eq!(
+            format_hint(Mp4, &source),
+            Some("Audio tracks will be converted to AAC.")
+        );
+        source.streams.extend([
+            MediaStream {
+                stream_index: 10,
+                kind: StreamKind::Subtitle,
+                codec: Some("subrip".into()),
+            },
+            MediaStream {
+                stream_index: 11,
+                kind: StreamKind::Attachment,
+                codec: Some("ttf".into()),
+            },
+        ]);
+        let hint = format_hint(Mp4, &source).unwrap();
+        assert!(hint.contains("AAC") && hint.contains("subtitles") && hint.contains("attachments"));
+        assert_eq!(format_hint(Matroska, &source), None);
     }
 
     #[test]
