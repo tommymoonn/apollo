@@ -161,6 +161,7 @@ impl ApolloRoot {
         if self.queue_ui.has_removal() {
             self.resolve_queue_removal(false, window, cx);
         }
+        self.dismiss_media_info(window, cx);
         self.invalidate_drag();
         if !self.core.has_unfinished_work() {
             self.begin_close(window, cx);

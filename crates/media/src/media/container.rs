@@ -95,6 +95,7 @@ mod tests {
             stream_index: 7,
             kind,
             codec: codec.map(str::to_owned),
+            tags: Default::default(),
         }
     }
 
@@ -175,11 +176,13 @@ mod tests {
                 stream_index: 11,
                 kind: StreamKind::Subtitle,
                 codec: Some("subrip".to_owned()),
+                tags: Default::default(),
             },
             MediaStream {
                 stream_index: 14,
                 kind: StreamKind::Data,
                 codec: Some("bin_data".to_owned()),
+                tags: Default::default(),
             },
         ];
 

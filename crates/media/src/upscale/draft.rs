@@ -497,6 +497,7 @@ mod tests {
             stream_index: 1,
             kind: StreamKind::Subtitle,
             codec: Some("mov_text".into()),
+            tags: Default::default(),
         });
         let defaults = UpscaleDefaults {
             container: MediaContainer::Matroska,

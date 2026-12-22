@@ -452,6 +452,7 @@ mod tests {
             stream_index: 12,
             kind: crate::media::model::StreamKind::Subtitle,
             codec: Some("subrip".into()),
+            tags: Default::default(),
         });
         let defaults = AudioMixDefaults::default();
         let mut draft = AudioMixDraft::provisional(&source.path, defaults);

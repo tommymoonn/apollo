@@ -534,11 +534,13 @@ mod tests {
                 stream_index: 10,
                 kind: StreamKind::Subtitle,
                 codec: Some("subrip".into()),
+                tags: Default::default(),
             },
             MediaStream {
                 stream_index: 11,
                 kind: StreamKind::Attachment,
                 codec: Some("ttf".into()),
+                tags: Default::default(),
             },
         ]);
         let hint = format_hint(Mp4, &source).unwrap();

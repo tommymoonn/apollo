@@ -21,7 +21,7 @@ impl WorkspacePresentation {
     }
 }
 
-fn source_file_name(path: &Path) -> String {
+pub(super) fn source_file_name(path: &Path) -> String {
     path.file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .filter(|name| !name.is_empty())
@@ -63,17 +63,20 @@ mod tests {
     fn media() -> MediaFile {
         MediaFile {
             path: PathBuf::from("recording.mkv"),
+            format: Default::default(),
             duration: Some(Duration::from_secs(151)),
             streams: vec![
                 MediaStream {
                     stream_index: 0,
                     kind: StreamKind::Video,
                     codec: Some("h264".to_owned()),
+                    tags: Default::default(),
                 },
                 MediaStream {
                     stream_index: 1,
                     kind: StreamKind::Audio,
                     codec: Some("aac".to_owned()),
+                    tags: Default::default(),
                 },
             ],
             video_streams: vec![VideoStream {

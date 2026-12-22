@@ -26,6 +26,7 @@ fn request(container: MediaContainer) -> RemuxRequest {
 fn media(streams: impl IntoIterator<Item = (u32, StreamKind, Option<&'static str>)>) -> MediaFile {
     MediaFile {
         path: PathBuf::from("C:/media/source recording.mkv"),
+        format: Default::default(),
         duration: None,
         streams: streams
             .into_iter()
@@ -33,6 +34,7 @@ fn media(streams: impl IntoIterator<Item = (u32, StreamKind, Option<&'static str
                 stream_index,
                 kind,
                 codec: codec.map(str::to_owned),
+                tags: Default::default(),
             })
             .collect(),
         video_streams: Vec::new(),

@@ -8,6 +8,7 @@ pub(crate) mod audio_mix {
     pub(crate) fn media() -> MediaFile {
         MediaFile {
             path: PathBuf::from("captures/recording.mkv"),
+            format: Default::default(),
             duration: Some(Duration::from_secs(6136)),
             streams: Vec::new(),
             video_streams: vec![VideoStream {
@@ -57,22 +58,26 @@ pub(crate) mod audio_extract {
     pub(crate) fn media() -> MediaFile {
         MediaFile {
             path: PathBuf::from("captures/recording.mkv"),
+            format: Default::default(),
             duration: None,
             streams: vec![
                 MediaStream {
                     stream_index: 0,
                     kind: StreamKind::Video,
                     codec: Some("h264".into()),
+                    tags: Default::default(),
                 },
                 MediaStream {
                     stream_index: 3,
                     kind: StreamKind::Audio,
                     codec: Some("aac".into()),
+                    tags: Default::default(),
                 },
                 MediaStream {
                     stream_index: 7,
                     kind: StreamKind::Audio,
                     codec: Some("opus".into()),
+                    tags: Default::default(),
                 },
             ],
             video_streams: Vec::new(),
@@ -106,11 +111,13 @@ pub(crate) mod remux {
     pub(crate) fn media() -> MediaFile {
         MediaFile {
             path: PathBuf::from("captures/recording.mkv"),
+            format: Default::default(),
             duration: None,
             streams: vec![MediaStream {
                 stream_index: 0,
                 kind: StreamKind::Video,
                 codec: Some("h264".to_owned()),
+                tags: Default::default(),
             }],
             video_streams: Vec::new(),
             audio_streams: Vec::new(),
@@ -127,6 +134,7 @@ pub(crate) mod upscale {
     pub(crate) fn media(width: Option<u32>, height: Option<u32>) -> MediaFile {
         MediaFile {
             path: PathBuf::from("captures/recording.mkv"),
+            format: Default::default(),
             duration: None,
             streams: Vec::new(),
             video_streams: vec![VideoStream {

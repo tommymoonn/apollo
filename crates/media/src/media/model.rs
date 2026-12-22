@@ -3,10 +3,21 @@ use std::{path::PathBuf, time::Duration};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MediaFile {
     pub path: PathBuf,
+    pub format: MediaFormat,
     pub duration: Option<Duration>,
     pub streams: Vec<MediaStream>,
     pub video_streams: Vec<VideoStream>,
     pub audio_streams: Vec<AudioStream>,
+}
+
+/// Container details for display only; operations do not depend on them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MediaFormat {
+    /// FFprobe demuxer names, separated by commas.
+    pub name: Option<String>,
+    pub long_name: Option<String>,
+    pub size: Option<u64>,
+    pub bit_rate: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,6 +25,13 @@ pub struct MediaStream {
     pub stream_index: u32,
     pub kind: StreamKind,
     pub codec: Option<String>,
+    pub tags: StreamTags,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StreamTags {
+    pub title: Option<String>,
+    pub language: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

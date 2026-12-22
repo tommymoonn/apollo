@@ -33,17 +33,20 @@ pub(crate) fn media(directory: &TestDirectory, file_name: &str) -> (SourceIdenti
         identity,
         MediaFile {
             path,
+            format: Default::default(),
             duration: Some(std::time::Duration::from_secs(10)),
             streams: vec![
                 MediaStream {
                     stream_index: 0,
                     kind: StreamKind::Video,
                     codec: Some("h264".to_owned()),
+                    tags: Default::default(),
                 },
                 MediaStream {
                     stream_index: 1,
                     kind: StreamKind::Audio,
                     codec: Some("aac".to_owned()),
+                    tags: Default::default(),
                 },
             ],
             video_streams: Vec::new(),

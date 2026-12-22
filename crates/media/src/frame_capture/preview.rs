@@ -641,6 +641,7 @@ mod tests {
     fn media(path: &Path, duration: Option<Duration>) -> MediaFile {
         MediaFile {
             path: path.to_path_buf(),
+            format: Default::default(),
             duration,
             streams: Vec::new(),
             video_streams: vec![VideoStream {

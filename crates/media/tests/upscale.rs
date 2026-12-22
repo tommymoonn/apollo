@@ -630,6 +630,7 @@ fn upscale_copies_subtitles_in_probe_order_and_only_maps_attachments_in_mkv() {
             stream_index,
             kind,
             codec: Some(codec.into()),
+            tags: Default::default(),
         })
         .collect();
         request.container = other;
@@ -847,6 +848,7 @@ fn command_builder_rejects_missing_primary_video_stream() {
     let request = request(&temp, UpscaleTarget::Uhd4k);
     let media = MediaFile {
         path: request.input.clone(),
+        format: Default::default(),
         duration: None,
         streams: Vec::new(),
         video_streams: Vec::new(),
@@ -1185,6 +1187,7 @@ fn missing_video_stream_is_rejected() {
     let request = request(&temp, UpscaleTarget::Uhd4k);
     let media = MediaFile {
         path: request.input.clone(),
+        format: Default::default(),
         duration: None,
         streams: Vec::new(),
         video_streams: Vec::new(),
@@ -1448,6 +1451,7 @@ fn media_with_audio_codecs(
 fn media(path: PathBuf, width: Option<u32>, height: Option<u32>) -> MediaFile {
     MediaFile {
         path,
+        format: Default::default(),
         duration: None,
         streams: Vec::new(),
         video_streams: vec![VideoStream {

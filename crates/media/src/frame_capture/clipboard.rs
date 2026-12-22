@@ -447,6 +447,7 @@ mod tests {
     fn media(path: PathBuf, size: [u32; 2]) -> MediaFile {
         MediaFile {
             path,
+            format: Default::default(),
             duration: Some(std::time::Duration::from_secs(30)),
             streams: Vec::new(),
             video_streams: vec![VideoStream {

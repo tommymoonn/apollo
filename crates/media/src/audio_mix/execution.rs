@@ -165,6 +165,7 @@ mod tests {
         };
         let media = MediaFile {
             path: input,
+            format: Default::default(),
             duration: None,
             streams: Vec::new(),
             video_streams: vec![VideoStream {

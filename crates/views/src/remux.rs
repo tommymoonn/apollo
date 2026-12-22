@@ -205,11 +205,13 @@ mod tests {
                 stream_index: 0,
                 kind: StreamKind::Video,
                 codec: Some("h264".to_owned()),
+                tags: Default::default(),
             },
             MediaStream {
                 stream_index: 4,
                 kind: StreamKind::Audio,
                 codec: Some("wmav2".to_owned()),
+                tags: Default::default(),
             },
         ]);
         let presentation = RemuxPresentation::new(&media);
@@ -234,6 +236,7 @@ mod tests {
             stream_index: 15,
             kind: StreamKind::Data,
             codec: Some("bin_data".to_owned()),
+            tags: Default::default(),
         }]);
         let presentation = RemuxPresentation::new(&media);
         let error = RemuxValidationError::IncompatibleStream {

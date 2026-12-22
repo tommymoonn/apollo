@@ -41,6 +41,7 @@ impl Fixture {
 fn media(path: &Path, seconds: u64) -> MediaFile {
     MediaFile {
         path: path.to_path_buf(),
+        format: Default::default(),
         duration: Some(Duration::from_secs(seconds)),
         streams: Vec::new(),
         video_streams: Vec::new(),

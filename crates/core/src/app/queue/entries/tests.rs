@@ -17,11 +17,13 @@ fn source(directory: &Path, name: &str) -> MediaFile {
     fs::write(&path, b"source").unwrap();
     MediaFile {
         path,
+        format: Default::default(),
         duration: Some(Duration::from_secs(10)),
         streams: vec![MediaStream {
             stream_index: 0,
             kind: StreamKind::Video,
             codec: Some("h264".to_owned()),
+            tags: Default::default(),
         }],
         video_streams: Vec::new(),
         audio_streams: Vec::new(),
@@ -412,6 +414,7 @@ fn upscale_prefers_subtitle_compatibility_but_admits_an_explicit_override() {
         stream_index: 1,
         kind: StreamKind::Subtitle,
         codec: Some("subrip".into()),
+        tags: Default::default(),
     });
     let mut queue = QueueWorkflow::default();
     let mut defaults = OperationDefaults::default();

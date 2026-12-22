@@ -13,11 +13,13 @@ fn entry(queue: &mut QueueWorkflow, root: &Path, name: &str, session: u64) -> Qu
     let identity = SourceIdentity::read(&path).unwrap();
     let media = MediaFile {
         path,
+        format: Default::default(),
         duration: Some(Duration::from_secs(10)),
         streams: vec![MediaStream {
             stream_index: 0,
             kind: StreamKind::Video,
             codec: Some("h264".into()),
+            tags: Default::default(),
         }],
         video_streams: Vec::new(),
         audio_streams: Vec::new(),

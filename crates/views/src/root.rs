@@ -9,6 +9,7 @@ mod audio_mix_form;
 mod frame_capture_form;
 mod intake;
 mod lifecycle;
+mod media_info_view;
 mod navigation;
 mod operation_defaults;
 mod operation_form;
@@ -26,6 +27,7 @@ use audio_mix_form::MixerControls;
 use frame_capture_form::FrameCapturePresentation;
 use intake::IntakeState;
 use lifecycle::{ExitState, ForegroundLifecycle};
+use media_info_view::MediaInfoPresentation;
 use navigation::ShellState;
 use operation_form::OperationPresentation;
 use queue_view::{QueuePresentation, queue_progress_state};
@@ -66,6 +68,7 @@ struct ApolloRoot {
     previous_focus: Option<FocusHandle>,
     queue_ui: QueuePresentation,
     open_focus: FocusHandle,
+    media_info: MediaInfoPresentation,
     operation_ui: OperationPresentation,
     confirmation_modal: ConfirmationModal,
     page_scroll: SmoothScroll,
@@ -101,6 +104,7 @@ impl ApolloRoot {
             intake,
             shell_state: ShellState::default(),
             open_focus: cx.focus_handle().tab_stop(true).tab_index(0),
+            media_info: MediaInfoPresentation::new(cx),
             confirmation_modal: ConfirmationModal::new(cx),
             page_scroll: SmoothScroll::vertical(cx.entity_id()),
             mixer_controls: None,
@@ -161,6 +165,7 @@ impl Render for ApolloRoot {
         let (palette, opacity) = self.resolved_appearance(window);
         self.frame_ui.sync_preview(&self.core, window);
         self.retire_operation_controls();
+        self.retire_media_info(window, cx);
         self.retire_mixer_controls();
         self.retire_upscale_controls();
         self.reset_drop_if_inactive(cx);
@@ -226,10 +231,12 @@ impl Render for ApolloRoot {
                         ),
                     },
                 },
-                div()
-                    .flex()
-                    .justify_center()
-                    .child(queue.render(palette, window)),
+                Some(
+                    div()
+                        .flex()
+                        .justify_center()
+                        .child(queue.render(palette, window)),
+                ),
             ),
             NavigationState::SourceWorkspace { active_operation } => {
                 let close_label =
@@ -257,6 +264,14 @@ impl Render for ApolloRoot {
                     }
                     self.render_operation_button(button, operation, palette, window)
                 }));
+                let header_actions = div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_end()
+                    .gap(ui_px(M.action_gap))
+                    .child(self.media_info_button(palette, window, cx))
+                    .child(self.render_open_button(has_source, palette, window, cx))
+                    .child(queue.render(palette, window));
                 let identity = if let Some(media) = self.core.source_workspace_media() {
                     let presentation = super::workspace::WorkspacePresentation::with_metadata(
                         media,
@@ -268,13 +283,7 @@ impl Render for ApolloRoot {
                         TextRole::SectionHeading,
                         presentation.metadata,
                         None,
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .justify_end()
-                            .gap(ui_px(M.action_gap))
-                            .child(self.render_open_button(has_source, palette, window, cx))
-                            .child(queue.render(palette, window)),
+                        header_actions,
                         palette,
                     )
                 } else if let Some(path) = self.core.source_workspace_path() {
@@ -289,13 +298,7 @@ impl Render for ApolloRoot {
                         TextRole::SectionHeading,
                         None,
                         None,
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .justify_end()
-                            .gap(ui_px(M.action_gap))
-                            .child(self.render_open_button(has_source, palette, window, cx))
-                            .child(queue.render(palette, window)),
+                        header_actions,
                         palette,
                     )
                 } else {
@@ -305,13 +308,7 @@ impl Render for ApolloRoot {
                         TextRole::SectionHeading,
                         None,
                         None,
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .justify_end()
-                            .gap(ui_px(M.action_gap))
-                            .child(self.render_open_button(has_source, palette, window, cx))
-                            .child(queue.render(palette, window)),
+                        header_actions,
                         palette,
                     )
                 };
@@ -332,7 +329,7 @@ impl Render for ApolloRoot {
                                 palette,
                             )
                         },
-                        div(),
+                        None,
                     )
                 } else if let Some(error) = self.core.source_workspace_error() {
                     (
@@ -346,7 +343,7 @@ impl Render for ApolloRoot {
                                 .then(|| self.inspection_retry_button(window, cx, palette)),
                             palette,
                         ),
-                        div(),
+                        None,
                     )
                 } else if self.core.source_workspace_media().is_none() {
                     (
@@ -358,24 +355,27 @@ impl Render for ApolloRoot {
                             None,
                             palette,
                         ),
-                        div(),
+                        None,
                     )
                 } else if self.core.discovery().ready().is_some() {
                     let (body, actions) =
                         self.operation_form(active_operation, palette, window, cx);
                     (header, body, actions)
                 } else {
-                    (header, self.discovery_view(palette, window, cx), div())
+                    (header, self.discovery_view(palette, window, cx), None)
                 }
             }
-            NavigationState::Queue { .. } => self.render_queue(back, palette, window, cx),
+            NavigationState::Queue { .. } => {
+                let (header, surface) = self.render_queue(back, palette, window, cx);
+                (header, surface, None)
+            }
             NavigationState::Settings { .. } => (
                 self.settings_header(
                     back.render_icon(components::IconRole::Back, palette, window),
                     palette,
                 ),
                 self.render_settings_page(palette, window, cx),
-                div(),
+                None,
             ),
         };
         let scheduler = self.core.queue().scheduler();
@@ -388,23 +388,26 @@ impl Render for ApolloRoot {
                 .active_progress()
                 .and_then(|progress| progress.fraction),
         );
+        let queue_route = matches!(route, NavigationState::Queue { .. });
+        let idle = progress == ProgressState::Idle;
         // Queue owns its actions and progress in the header and job sections.
-        // Settings needs no footer when the queue is idle.
-        let footer = if matches!(route, NavigationState::Queue { .. })
-            || (matches!(route, NavigationState::Settings { .. })
-                && progress == ProgressState::Idle)
-        {
-            None
-        } else {
-            Some(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(ui_px(M.tight))
-                    .child(components::progress("queue-progress", progress, palette))
-                    .child(footer),
-            )
-        };
+        // Other pages need no footer without actions or queue progress.
+        let footer = (!queue_route && (footer.is_some() || !idle)).then(|| {
+            let divided = has_source && footer.is_some();
+            div()
+                .flex()
+                .flex_col()
+                .gap(ui_px(if divided { M.action_inset } else { M.tight }))
+                .children(divided.then(|| components::separator(palette)))
+                // The footer is anchored to the window's bottom edge, so progress
+                // can appear without moving the actions. Home keeps the slot because
+                // its centered content would shift.
+                .children(
+                    (landing || !idle)
+                        .then(|| components::progress("queue-progress", progress, palette)),
+                )
+                .children(footer)
+        });
         let body = if matches!(self.lifecycle.exit, ExitState::Open | ExitState::Confirming) {
             let surface = div()
                 .flex()

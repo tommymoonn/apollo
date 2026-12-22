@@ -24,27 +24,32 @@ fn request(format: AudioExtractFormat, stream_index: u32) -> AudioExtractRequest
 fn media() -> MediaFile {
     MediaFile {
         path: PathBuf::from("C:/media/source recording.mkv"),
+        format: Default::default(),
         duration: None,
         streams: vec![
             MediaStream {
                 stream_index: 0,
                 kind: StreamKind::Video,
                 codec: Some("h264".to_owned()),
+                tags: Default::default(),
             },
             MediaStream {
                 stream_index: 3,
                 kind: StreamKind::Subtitle,
                 codec: Some("subrip".to_owned()),
+                tags: Default::default(),
             },
             MediaStream {
                 stream_index: 7,
                 kind: StreamKind::Audio,
                 codec: Some("opus".to_owned()),
+                tags: Default::default(),
             },
             MediaStream {
                 stream_index: 11,
                 kind: StreamKind::Data,
                 codec: Some("bin_data".to_owned()),
+                tags: Default::default(),
             },
         ],
         video_streams: Vec::new(),

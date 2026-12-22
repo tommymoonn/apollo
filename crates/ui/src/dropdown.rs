@@ -2,8 +2,9 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    Anchor, Bounds, Context, Div, ElementId, EventEmitter, FocusHandle, Pixels, Render, Role,
-    SharedString, Stateful, Window, anchored, deferred, div, point, prelude::*, rgba,
+    Anchor, Anchored, Axis, Bounds, Context, Div, ElementId, EventEmitter, FocusHandle, Pixels,
+    Point, Render, Role, SharedString, Stateful, Window, anchored, deferred, div, point,
+    prelude::*, rgba,
 };
 
 use super::{
@@ -11,7 +12,59 @@ use super::{
     design::{METRICS as M, Palette, TextRole, inset_radius_px, radius_px, ui_px},
 };
 
-pub(crate) fn menu_panel(id: &'static str, palette: Palette) -> Stateful<Div> {
+/// Places a popup beneath its trigger. The owner keeps the open state, dismissal and focus.
+#[derive(Clone, Default)]
+pub struct PopupAnchor(Rc<Cell<Option<Bounds<Pixels>>>>);
+
+impl PopupAnchor {
+    pub fn bounds(&self) -> Option<Bounds<Pixels>> {
+        self.0.get()
+    }
+
+    /// Outside-click dismissal must ignore the trigger, which toggles the popup itself.
+    pub fn contains(&self, position: Point<Pixels>) -> bool {
+        self.bounds()
+            .is_some_and(|bounds| bounds.contains(&position))
+    }
+
+    /// Records the trigger's bounds and repositions an open popup when they change.
+    pub fn track(&self, trigger: Stateful<Div>, open: bool) -> Div {
+        let bounds = Rc::clone(&self.0);
+        div()
+            .relative()
+            .flex_shrink_0()
+            .child(trigger)
+            .on_children_prepainted(move |children, window, cx| {
+                if let Some(trigger_bounds) = children.first().copied() {
+                    let previous = bounds.replace(Some(trigger_bounds));
+                    if open && previous != Some(trigger_bounds) {
+                        window.defer(cx, |window, _| window.refresh());
+                    }
+                }
+            })
+    }
+}
+
+/// Fade in `panel` below `target`, aligned with the edge of the given bottom corner.
+pub fn popup_below(
+    target: Bounds<Pixels>,
+    corner: Anchor,
+    panel: Stateful<Div>,
+    entry_id: &'static str,
+) -> Anchored {
+    anchored()
+        .anchor(corner.other_side_along(Axis::Vertical))
+        .attach(target, corner)
+        .offset(point(ui_px(0.), ui_px(M.tight)))
+        .child(components::fade_in(
+            panel,
+            entry_id,
+            super::design::effective_motion().detail_ms,
+            0.25,
+        ))
+}
+
+pub fn menu_panel(id: &'static str, palette: Palette) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
@@ -92,7 +145,7 @@ pub struct Dropdown {
     focus: FocusHandle,
     options: Vec<FocusHandle>,
     option_hints: Vec<Option<&'static str>>,
-    bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
+    anchor: PopupAnchor,
 }
 
 impl EventEmitter<Selected> for Dropdown {}
@@ -115,7 +168,7 @@ impl Dropdown {
             focus: cx.focus_handle().tab_stop(true).tab_index(0),
             option_hints: vec![None; labels.len()],
             options: labels.iter().map(|_| cx.focus_handle()).collect(),
-            bounds: Rc::new(Cell::new(None)),
+            anchor: PopupAnchor::default(),
         }
     }
 
@@ -244,7 +297,6 @@ impl Render for Dropdown {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let palette = self.palette;
         let open = self.open;
-        let bounds = Rc::clone(&self.bounds);
         let mut trigger = Button::new(
             "dropdown-trigger",
             self.labels[self.selected],
@@ -269,27 +321,15 @@ impl Render for Dropdown {
                 }
             })
             .when(self.enabled, |trigger| trigger.track_focus(&self.focus));
-        let selector = div()
-            .relative()
-            .flex_shrink_0()
-            .child(trigger)
-            .on_children_prepainted({
-                let bounds = Rc::clone(&bounds);
-                move |children, window, cx| {
-                    if let Some(trigger_bounds) = children.first().copied() {
-                        let previous = bounds.replace(Some(trigger_bounds));
-                        if open && previous != Some(trigger_bounds) {
-                            window.defer(cx, |window, _| window.refresh());
-                        }
-                    }
-                }
-            })
+        let selector = self
+            .anchor
+            .track(trigger, open)
             .id("dropdown-selector")
             .when(open, |element| {
                 element.key_context(crate::text_input::LOCAL_INPUT_CONTEXT)
             })
             .on_key_down(cx.listener(Self::key_down));
-        let Some(target) = bounds.get().filter(|_| open) else {
+        let Some(target) = self.anchor.bounds().filter(|_| open) else {
             return selector;
         };
         let text_offset = components::control_text_offset(window);
@@ -298,19 +338,16 @@ impl Render for Dropdown {
             .aria_label(self.name)
             // The trigger already reserves enough space for the widest label and chevron.
             .w(target.size.width)
-            .on_mouse_down_out(cx.listener(
-                move |view, event: &gpui::MouseDownEvent, window, cx| {
+            .on_mouse_down_out(
+                cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
                     // A trigger click toggles the menu instead of dismissing and reopening it.
-                    if !bounds
-                        .get()
-                        .is_some_and(|bounds| bounds.contains(&event.position))
-                    {
+                    if !view.anchor.contains(event.position) {
                         // Restore focus before the outside click is dispatched; a clicked
                         // control can then take focus normally.
                         view.dismiss(window, cx);
                     }
-                },
-            ))
+                }),
+            )
             .children(self.labels.iter().zip(&self.options).enumerate().map(
                 |(index, (&label, focus))| {
                     let option = menu_option(
@@ -337,17 +374,12 @@ impl Render for Dropdown {
                 },
             ));
         selector.child(
-            deferred(
-                anchored()
-                    .attach(target, Anchor::BottomLeft)
-                    .offset(point(ui_px(0.), ui_px(M.tight)))
-                    .child(components::fade_in(
-                        menu,
-                        "dropdown-entry",
-                        super::design::effective_motion().detail_ms,
-                        0.25,
-                    )),
-            )
+            deferred(popup_below(
+                target,
+                Anchor::BottomLeft,
+                menu,
+                "dropdown-entry",
+            ))
             .priority(1),
         )
     }

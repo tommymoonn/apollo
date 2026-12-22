@@ -1869,11 +1869,13 @@ pub(crate) mod tests {
         let identity = SourceIdentity::read(&path).unwrap();
         let media = MediaFile {
             path: path.clone(),
+            format: Default::default(),
             duration: None,
             streams: vec![MediaStream {
                 stream_index: 0,
                 kind: StreamKind::Video,
                 codec: Some("h264".into()),
+                tags: Default::default(),
             }],
             video_streams: vec![],
             audio_streams: vec![],

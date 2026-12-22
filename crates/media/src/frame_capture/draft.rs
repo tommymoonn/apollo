@@ -233,11 +233,13 @@ mod tests {
     fn media(duration: Option<Duration>) -> MediaFile {
         MediaFile {
             path: PathBuf::from("captures/recording.mkv"),
+            format: Default::default(),
             duration,
             streams: vec![MediaStream {
                 stream_index: 7,
                 kind: StreamKind::Video,
                 codec: Some("h264".into()),
+                tags: Default::default(),
             }],
             video_streams: vec![VideoStream {
                 stream_index: 7,

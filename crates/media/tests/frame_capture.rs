@@ -12,17 +12,20 @@ use ::media::{
 fn media(duration: Option<Duration>) -> MediaFile {
     MediaFile {
         path: PathBuf::from("source/input.mkv"),
+        format: Default::default(),
         duration,
         streams: vec![
             MediaStream {
                 stream_index: 2,
                 kind: StreamKind::Audio,
                 codec: Some("aac".into()),
+                tags: Default::default(),
             },
             MediaStream {
                 stream_index: 7,
                 kind: StreamKind::Video,
                 codec: Some("h264".into()),
+                tags: Default::default(),
             },
         ],
         video_streams: vec![VideoStream {

@@ -10,8 +10,8 @@ use serde::Deserialize;
 
 use super::{
     model::{
-        AudioStream, FrameRate, MediaFile, MediaStream, StreamKind, VideoFormat, VideoStream,
-        pixel_format_bit_depth,
+        AudioStream, FrameRate, MediaFile, MediaFormat, MediaStream, StreamKind, StreamTags,
+        VideoFormat, VideoStream, pixel_format_bit_depth,
     },
     process::{
         MediaProcess, MediaProcessCommand, MediaProcessFailure, MediaProcessStartError,
@@ -85,9 +85,14 @@ struct RawProbe {
     format: Option<RawFormat>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 struct RawFormat {
     duration: Option<String>,
+    // Display-only fields stay untyped so that an unexpected value cannot fail inspection.
+    format_name: Option<serde_json::Value>,
+    format_long_name: Option<serde_json::Value>,
+    size: Option<serde_json::Value>,
+    bit_rate: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -222,10 +227,8 @@ fn ffprobe_command(executable: &Path, input: &Path) -> MediaProcessCommand {
 }
 
 fn normalize_probe(path: &Path, raw: RawProbe) -> MediaFile {
-    let duration = raw
-        .format
-        .and_then(|format| format.duration)
-        .and_then(|duration| parse_duration(&duration));
+    let format = raw.format.unwrap_or_default();
+    let duration = format.duration.as_deref().and_then(parse_duration);
 
     let mut video_streams = Vec::new();
     let mut audio_streams = Vec::new();
@@ -234,10 +237,16 @@ fn normalize_probe(path: &Path, raw: RawProbe) -> MediaFile {
     for stream in raw.streams {
         let kind = stream_kind(stream.codec_type.as_deref());
         let codec = nonempty(stream.codec_name);
+        let tags = stream.tags.unwrap_or_default();
+        let tags = StreamTags {
+            title: nonempty(tags.title),
+            language: nonempty(tags.language),
+        };
         streams.push(MediaStream {
             stream_index: stream.index,
             kind,
             codec: codec.clone(),
+            tags: tags.clone(),
         });
 
         match kind {
@@ -271,24 +280,27 @@ fn normalize_probe(path: &Path, raw: RawProbe) -> MediaFile {
                     .and_then(parse_frame_rate)
                     .or_else(|| stream.r_frame_rate.as_deref().and_then(parse_frame_rate)),
             }),
-            StreamKind::Audio => {
-                let tags = stream.tags.unwrap_or_default();
-                audio_streams.push(AudioStream {
-                    stream_index: stream.index,
-                    duration: stream.duration.as_deref().and_then(parse_duration),
-                    codec,
-                    channels: stream.channels,
-                    channel_layout: nonempty(stream.channel_layout),
-                    title: nonempty(tags.title),
-                    language: nonempty(tags.language),
-                });
-            }
+            StreamKind::Audio => audio_streams.push(AudioStream {
+                stream_index: stream.index,
+                duration: stream.duration.as_deref().and_then(parse_duration),
+                codec,
+                channels: stream.channels,
+                channel_layout: nonempty(stream.channel_layout),
+                title: tags.title,
+                language: tags.language,
+            }),
             _ => {}
         }
     }
 
     MediaFile {
         path: path.to_path_buf(),
+        format: MediaFormat {
+            name: format_text(format.format_name),
+            long_name: format_text(format.format_long_name),
+            size: format_number(format.size),
+            bit_rate: format_number(format.bit_rate),
+        },
         duration,
         streams,
         video_streams,
@@ -305,6 +317,15 @@ fn stream_kind(codec_type: Option<&str>) -> StreamKind {
         Some("attachment") => StreamKind::Attachment,
         _ => StreamKind::Unknown,
     }
+}
+
+fn format_text(value: Option<serde_json::Value>) -> Option<String> {
+    known_metadata(value?.as_str().map(str::to_owned))
+}
+
+/// FFprobe reports numbers in this section as decimal strings.
+fn format_number(value: Option<serde_json::Value>) -> Option<u64> {
+    value?.as_str()?.parse().ok()
 }
 
 fn parse_duration(value: &str) -> Option<Duration> {

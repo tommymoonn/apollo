@@ -150,7 +150,7 @@ impl ApolloRoot {
         palette: Palette,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> (gpui::Div, gpui::Div) {
+    ) -> (gpui::Div, Option<gpui::Div>) {
         use crate::output;
         use ::ui::text_input::{Changed, TextInput};
         use app_core::app::dialogs::OutputDraft;
@@ -181,7 +181,7 @@ impl ApolloRoot {
                 .is_some_and(|(media, _)| media.video_streams.is_empty());
             let form = self.frame_form(palette, window, cx);
             if has_no_video {
-                return (form, div());
+                return (form, None);
             }
             Some(form)
         } else {
@@ -204,7 +204,7 @@ impl ApolloRoot {
                     None,
                     palette,
                 ),
-                div(),
+                None,
             );
         };
         let valid =
@@ -453,7 +453,7 @@ impl ApolloRoot {
         if self.core.source_workspace_entry_id().is_none()
             || !self.core.source_workspace_is_editable()
         {
-            return (body, components::action_bar(palette, actions));
+            return (body, Some(components::action_bar(None, actions)));
         }
         if self.queue_ui.focus_fix.is_some()
             && self.queue_ui.focus_fix.take() == self.core.source_workspace_entry_id()
@@ -529,20 +529,21 @@ impl ApolloRoot {
                     button.aria_description(message.clone())
                 }),
         );
-        let explanation = self.start_explanation(
-            message,
-            controls.start_blocker.and_then(|blocker| blocker.first_fix),
-            palette,
-            window,
-            cx,
-        );
+        // A message moves above the actions when both no longer fit on one row.
+        let min_width = if message.is_empty() { 0. } else { 240. };
+        let explanation = self
+            .start_explanation(
+                message,
+                controls.start_blocker.and_then(|blocker| blocker.first_fix),
+                palette,
+                window,
+                cx,
+            )
+            .flex_1()
+            .min_w(ui_px(min_width));
         (
             body,
-            div()
-                .flex()
-                .flex_col()
-                .child(explanation)
-                .child(components::action_bar(palette, actions)),
+            Some(components::action_bar(Some(explanation), actions)),
         )
     }
 

@@ -310,6 +310,7 @@ mod tests {
     fn media(path: &std::path::Path) -> MediaFile {
         MediaFile {
             path: path.to_path_buf(),
+            format: Default::default(),
             duration: None,
             streams: Vec::new(),
             video_streams: Vec::new(),

@@ -28,6 +28,8 @@ mod frame_preview;
 #[cfg(any(windows, test))]
 mod layout;
 #[cfg(any(windows, test))]
+mod media_info;
+#[cfg(any(windows, test))]
 mod media_lifecycle;
 #[cfg(windows)]
 mod operation_icons;

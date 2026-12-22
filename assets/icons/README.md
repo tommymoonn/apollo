@@ -22,7 +22,7 @@ Lucide 0.468.0 is the default icon pack. Existing SVG files and paths remain unc
 | `Decrease`, `Increase` | `minus.svg`, `plus.svg` | Numeric steppers |
 | `Completed`, `Failed`, `Cancelled` | `check.svg`, `x.svg`, `minus.svg` | Queue outcome glyphs |
 | `Queue` | `list.svg` | Empty queue |
-| `Unavailable` | `info.svg` | Unavailable capability or content |
+| `Unavailable`, `Info` | `info.svg` | Unavailable capability or content; Media info |
 | `Warning`, `Error` | `alert-circle.svg` | Warning indicators and error states |
 | `AudioMix` | `operation-mix.svg` | Optional Audio Mix tab glyph |
 | `VideoUpscale` | `operation-upscale.svg` | Optional Upscale tab glyph |
@@ -30,7 +30,7 @@ Lucide 0.468.0 is the default icon pack. Existing SVG files and paths remain unc
 | `AudioExtract` | `operation-extract.svg` | Optional Audio Extract tab glyph |
 | `FrameCapture` | `operation-frame.svg` | Optional Frame Capture tab glyph |
 
-Lucide shares artwork between `Decrease` and `Cancelled`, and between `Warning` and `Error`. These are distinct semantic roles so alternate packs can choose different glyphs. The logo, shared `spinner.svg`, native minimize/maximize/close glyphs and procedural selection/status marks are fixed, not pack roles.
+Lucide shares artwork between `Decrease` and `Cancelled`, between `Unavailable` and `Info`, and between `Warning` and `Error`. These are distinct semantic roles so alternate packs can choose different glyphs. The logo, shared `spinner.svg`, native minimize/maximize/close glyphs and procedural selection/status marks are fixed, not pack roles.
 
 ## Adding a pack
 

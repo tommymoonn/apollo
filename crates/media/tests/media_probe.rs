@@ -1,7 +1,7 @@
 use std::{path::Path, time::Duration};
 
 use ::media::media::{
-    model::{FrameRate, StreamKind},
+    model::{FrameRate, MediaFormat, StreamKind, StreamTags},
     probe::{MediaProbeError, parse_ffprobe_json},
 };
 
@@ -243,6 +243,56 @@ fn unknown_codec_name_is_preserved_as_metadata() {
         media.audio_streams[0].codec.as_deref(),
         Some("future_codec")
     );
+}
+
+#[test]
+fn container_details_are_optional_and_never_fail_inspection() {
+    let parse = |format: &str| {
+        let json = format!(r#"{{"streams":[],"format":{format}}}"#);
+        parse_ffprobe_json(Path::new("input.mkv"), json.as_bytes()).unwrap()
+    };
+    assert_eq!(
+        parse(
+            r#"{"format_name":"matroska,webm","format_long_name":"Matroska / WebM",
+                "size":"5368709120","bit_rate":"12400000"}"#
+        )
+        .format,
+        MediaFormat {
+            name: Some("matroska,webm".into()),
+            long_name: Some("Matroska / WebM".into()),
+            size: Some(5_368_709_120),
+            bit_rate: Some(12_400_000),
+        }
+    );
+    assert_eq!(parse("{}").format, MediaFormat::default());
+    assert_eq!(parse("null").format, MediaFormat::default());
+    let malformed = parse(
+        r#"{"duration":"2.5","format_name":7,"format_long_name":"unknown",
+            "size":"-1","bit_rate":"N/A"}"#,
+    );
+    assert_eq!(malformed.format, MediaFormat::default());
+    assert_eq!(malformed.duration, Some(Duration::from_millis(2_500)));
+}
+
+#[test]
+fn title_and_language_tags_are_retained_for_every_stream_kind() {
+    let media = parse_ffprobe_json(
+        Path::new("input.mkv"),
+        br#"{"streams":[
+            {"index":0,"codec_type":"subtitle","codec_name":"subrip",
+             "tags":{"title":"Signs","language":"eng"}},
+            {"index":1,"codec_type":"attachment","tags":{"title":""}}
+        ]}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        media.streams[0].tags,
+        StreamTags {
+            title: Some("Signs".into()),
+            language: Some("eng".into()),
+        }
+    );
+    assert_eq!(media.streams[1].tags, StreamTags::default());
 }
 
 #[test]

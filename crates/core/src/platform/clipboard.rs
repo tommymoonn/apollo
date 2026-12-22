@@ -282,6 +282,7 @@ mod tests {
         let identity = SourceIdentity::read(&path).unwrap();
         let media = MediaFile {
             path,
+            format: Default::default(),
             duration: Some(Duration::from_secs(30)),
             streams: Vec::new(),
             video_streams: vec![VideoStream {

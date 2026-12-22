@@ -1068,7 +1068,7 @@ impl ApolloRoot {
         palette: Palette,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> (Div, Div, Div) {
+    ) -> (Div, Div) {
         let focus_changed = self
             .queue_ui
             .projection
@@ -1342,7 +1342,6 @@ impl ApolloRoot {
                     },
                 )
             },
-            div(),
         )
     }
 }

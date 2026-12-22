@@ -151,17 +151,20 @@ mod tests {
         };
         let media = MediaFile {
             path: input,
+            format: Default::default(),
             duration: None,
             streams: vec![
                 MediaStream {
                     stream_index: 0,
                     kind: StreamKind::Video,
                     codec: Some("h264".to_owned()),
+                    tags: Default::default(),
                 },
                 MediaStream {
                     stream_index: 2,
                     kind: StreamKind::Audio,
                     codec: Some("aac".to_owned()),
+                    tags: Default::default(),
                 },
             ],
             video_streams: Vec::new(),

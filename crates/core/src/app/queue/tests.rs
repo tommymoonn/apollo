@@ -359,6 +359,7 @@ fn explicit_mp4_mix_with_subrip_is_admitted_alongside_other_files() {
         stream_index: 12,
         kind: StreamKind::Subtitle,
         codec: Some("subrip".into()),
+        tags: Default::default(),
     });
     let identity = SourceIdentity::read(&source.path).unwrap();
     let editor = OperationEditorState::new(2, Some(identity.clone()), source, Operation::AudioMix);

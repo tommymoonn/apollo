@@ -242,7 +242,7 @@ fn normalized_key(value: Option<&str>) -> Option<String> {
     nonempty(value).map(|value| value.to_ascii_lowercase())
 }
 
-fn channel_description(stream: &AudioStream) -> Option<String> {
+pub(super) fn channel_description(stream: &AudioStream) -> Option<String> {
     if let Some(layout) = nonempty(stream.channel_layout.as_deref()) {
         return Some(match layout.to_ascii_lowercase().as_str() {
             "mono" => "Mono".to_owned(),

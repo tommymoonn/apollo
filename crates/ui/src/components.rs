@@ -42,6 +42,7 @@ pub struct Button<'a> {
     pub state: ActionState,
     pub alternate_labels: &'a [&'a str],
     truncate_label: bool,
+    confirmation: Option<(IconRole, bool)>,
 }
 
 impl<'a> Button<'a> {
@@ -53,7 +54,14 @@ impl<'a> Button<'a> {
             state: ActionState::Disabled,
             alternate_labels: &[],
             truncate_label: false,
+            confirmation: None,
         }
+    }
+
+    /// Morph an icon-only action's glyph into `icon` while its result is `confirmed`.
+    pub fn confirm_with(mut self, icon: IconRole, confirmed: bool) -> Self {
+        self.confirmation = Some((icon, confirmed));
+        self
     }
 
     pub fn truncate_label(mut self) -> Self {
@@ -113,10 +121,20 @@ impl<'a> Button<'a> {
     pub fn render_icon(self, icon: IconRole, palette: Palette, window: &Window) -> Stateful<Div> {
         let label = self.label.to_owned();
         with_tooltip(
-            self.render_with_icon(palette, window, None, Some(icon), false, false),
+            self.render_icon_without_tooltip(icon, palette, window),
             label,
             palette,
         )
+    }
+
+    /// For triggers that choose their own tooltip, or hide it while their popup is open.
+    pub fn render_icon_without_tooltip(
+        self,
+        icon: IconRole,
+        palette: Palette,
+        window: &Window,
+    ) -> Stateful<Div> {
+        self.render_with_icon(palette, window, None, Some(icon), false, false)
     }
 
     /// Square action inside a joined control whose outer border owns one pixel per edge.
@@ -240,13 +258,30 @@ impl<'a> Button<'a> {
                 .child(spinner_icon("busy-icon", foreground));
         }
         let element = if let Some(icon) = icon_only {
-            element.w(height).child(
+            let glyph = |icon: IconRole| {
                 svg()
                     .path(icon.path())
                     .size(ui_px(16.))
                     .flex_shrink_0()
-                    .text_color(rgba(foreground)),
-            )
+                    .text_color(rgba(foreground))
+            };
+            element
+                .w(height)
+                .child(if let Some((confirmation, confirmed)) = self.confirmation {
+                    div()
+                        .relative()
+                        .size(ui_px(16.))
+                        .flex_shrink_0()
+                        .child(morphing_glyph("action-glyph", glyph(icon), !confirmed))
+                        .child(morphing_glyph(
+                            "confirmation-glyph",
+                            glyph(confirmation),
+                            confirmed,
+                        ))
+                        .into_any_element()
+                } else {
+                    glyph(icon).into_any_element()
+                })
         } else {
             let glyph = |icon: IconRole| {
                 svg()
@@ -317,6 +352,23 @@ impl<'a> Button<'a> {
         };
         element.focus_visible(focus_style).on_click(click)
     }
+}
+
+/// One of two overlaid glyphs. The spring retargets from the current state, so a
+/// repeated or early change never restarts the morph.
+fn morphing_glyph(id: &'static str, glyph: gpui::Svg, visible: bool) -> impl IntoElement {
+    let spring = super::motion::detail_spring(if visible { 1. } else { 0. }, false, 0.005);
+    glyph
+        .absolute()
+        .top_0()
+        .left_0()
+        .with_spring(id, spring, |glyph, progress| {
+            let progress = progress.clamp(0., 1.);
+            let scale = 0.8 + 0.2 * progress;
+            glyph.with_transformation(
+                Transformation::scale(gpui::size(scale, scale)).with_alpha(progress),
+            )
+        })
 }
 
 fn label_width(
@@ -1006,19 +1058,21 @@ pub fn progress(id: impl Into<ElementId>, state: ProgressState<'_>, palette: Pal
     }
 }
 
-pub fn action_bar(palette: Palette, actions: impl IntoIterator<Item = Stateful<Div>>) -> Div {
+/// One footer row: optional status text on the left, actions on the right.
+pub fn action_bar(status: Option<Div>, actions: impl IntoIterator<Item = Stateful<Div>>) -> Div {
     div()
         .flex()
-        .flex_col()
-        .gap(ui_px(M.action_inset))
-        .child(separator(palette))
+        .flex_wrap()
+        .items_center()
+        .min_h(ui_px(M.primary_height))
+        .gap(ui_px(M.action_gap))
+        .children(status)
         .child(
             div()
                 .flex()
                 .flex_wrap()
-                .items_center()
                 .justify_end()
-                .min_h(ui_px(M.primary_height))
+                .ml_auto()
                 .gap(ui_px(M.action_gap))
                 .children(actions),
         )

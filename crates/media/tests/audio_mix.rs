@@ -24,6 +24,7 @@ static NEXT_TEMP_DIRECTORY: AtomicU64 = AtomicU64::new(0);
 fn media(path: PathBuf) -> MediaFile {
     MediaFile {
         path,
+        format: Default::default(),
         duration: Some(Duration::from_secs(30)),
         streams: Vec::new(),
         video_streams: vec![VideoStream {
@@ -560,6 +561,7 @@ fn subtitle(stream_index: u32, codec: &str) -> MediaStream {
         stream_index,
         kind: StreamKind::Subtitle,
         codec: Some(codec.to_owned()),
+        tags: Default::default(),
     }
 }
 
