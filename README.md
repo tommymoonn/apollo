@@ -42,6 +42,8 @@ See the [latest release notes](https://github.com/TommyMoonn/apollo/releases/lat
 
 ## Features
 
+- **Opening files:** Open video and audio files together or use the Audio files filter. The file picker also lists TS, M2TS, MTS, FLV and WMV. Audio-only files work with Audio Extract and Remux.
+- **Media info:** View the container, duration, file size, bitrate and individual streams in the source workspace. Copy the details as text.
 - **Audio mixing:** Select embedded audio tracks and mix them into one AAC stream at 128 to 320 kbps while keeping the video unchanged. Turn on **Keep original tracks** to include every original audio track after the default mix. Apollo prefers the format that keeps all subtitles. You can choose MP4 or MKV and omit unsupported subtitles from the output.
 - **Video upscaling:** Fit video within 1440p, 4K, 8K, or custom dimensions while preserving its aspect ratio. Use H.264 or H.265 with CPU or NVIDIA encoding. Apollo prefers the format that keeps all subtitles. Hover over MP4 or MKV to see whether it converts audio to AAC or leaves out subtitles or attachments. Both formats keep chapters and supported metadata.
 - **Remuxing:** Copy compatible streams into MP4 or MKV without re-encoding.
