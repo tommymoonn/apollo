@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-26
+
 ### Added
 
 - Audio Extract can now save MP3, Opus and WAV. Choose a bitrate for AAC, MP3 and Opus, or 16-bit or 24-bit for WAV, per file or in Settings > Operations. Apollo remembers the choice for each format and never downmixes: MP3 accepts mono and stereo tracks, and Opus accepts the channel layouts its encoder supports.
@@ -9,7 +11,6 @@
 - Media info in the source workspace header shows the container, duration, size, bitrate and every stream, with a button that copies the details as text.
 - Upscale now offers MKV alongside MP4, with a default in Settings > Operations. Upscale prefers the format that keeps all subtitles and respects manual choices. Format tooltips explain AAC conversion and omitted subtitles or attachments. Both formats copy chapters and supported metadata.
 - Audio Mix can keep every original audio track alongside the default mix. Enable Keep original tracks per file or in Settings > Operations.
-
 - Open files also lists TS, M2TS, MTS, FLV, WMV and common audio files, with a separate Audio files filter. Audio Extract and Remux work with audio-only files, which open in Audio Extract when the default operation needs video.
 
 ### Changed
@@ -295,7 +296,8 @@ Apollo 0.1.0 is the first public Windows release, bringing focused Audio Mix and
 - Missing optional FFprobe metadata falls back to usable media and track labels instead of preventing intake or selection.
 - Upscale sizing preserves the source aspect ratio within the selected target boundary without default cropping, stretching, or black padding.
 
-[Unreleased]: https://github.com/TommyMoonn/apollo/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/TommyMoonn/apollo/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/TommyMoonn/apollo/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/TommyMoonn/apollo/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/TommyMoonn/apollo/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/TommyMoonn/apollo/compare/v0.7.0...v0.8.0
