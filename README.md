@@ -71,4 +71,4 @@ See the [pinned media-tool manifest](distribution/media-tools.json), [compatibil
 
 ## License
 
-Apollo is licensed under the [GNU General Public License v3.0 only](LICENSE).
+Apollo is licensed under [MIT](LICENSE).

@@ -7,7 +7,7 @@ default-members = ["crates/apollo"]
 version = "0.10.0"
 edition = "2024"
 rust-version = "1.98.1"
-license = "GPL-3.0-only"
+license = "MIT"
 
 [workspace.dependencies]
 app_core = { package = "core", path = "crates/core" }
